@@ -592,7 +592,11 @@ export default function BootcampCbt() {
                     ? `You completed this CBT with ${attempt.score} / ${attempt.total_questions} points in ${formatDurationClock(attempt.time_taken_seconds)}.`
                     : cbt.is_open
                     ? `${cbt.questions_count} questions • ${cbt.duration_minutes} minutes • 1 point per correct answer.`
-                    : "This CBT is currently closed or paused."}
+                    : cbt.closed_reason === "not_started" && cbt.starts_at
+                    ? `This CBT is scheduled to open at ${new Date(cbt.starts_at).toLocaleString("en-NG", { timeZone: "Africa/Lagos", dateStyle: "medium", timeStyle: "short" })} (WAT).`
+                    : cbt.closed_reason === "expired" && cbt.expires_at
+                    ? `This CBT closed at ${new Date(cbt.expires_at).toLocaleString("en-NG", { timeZone: "Africa/Lagos", dateStyle: "medium", timeStyle: "short" })} (WAT).`
+                    : "This CBT is currently paused by Admin."}
                 </p>
               </div>
 

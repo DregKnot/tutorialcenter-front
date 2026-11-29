@@ -34,14 +34,41 @@ const toLocalDateTimeInput = (isoValue) => {
   if (!isoValue) return "";
   const d = new Date(isoValue);
   if (Number.isNaN(d.getTime())) return "";
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const lagosParts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Lagos",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  })
+    .formatToParts(d)
+    .reduce((acc, p) => ({ ...acc, [p.type]: p.value }), {});
+  const hour = lagosParts.hour === "24" ? "00" : lagosParts.hour;
+  return `${lagosParts.year}-${lagosParts.month}-${lagosParts.day}T${hour}:${lagosParts.minute}`;
 };
 
-const toUtcIsoString = (localInput) => {
+const toLagosOffsetIsoString = (localInput) => {
   if (!localInput) return null;
-  const d = new Date(localInput);
+  const trimmed = String(localInput).trim();
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(trimmed)) {
+    return `${trimmed}:00+01:00`;
+  }
+  const d = new Date(trimmed);
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
+};
+
+const formatLagosClockLabel = (isoValue) => {
+  if (!isoValue) return "";
+  const d = new Date(isoValue);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleTimeString("en-US", {
+    timeZone: "Africa/Lagos",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
 };
 
 const buildInitialQuestions = (count = 20) =>
@@ -362,8 +389,8 @@ export default function BootcampManagement() {
         cbt_date: cbtForm.cbt_date,
         week_start_date: cbtForm.cbt_date,
         duration_minutes: Number(cbtForm.duration_minutes) || 20,
-        starts_at: toUtcIsoString(cbtForm.starts_at),
-        expires_at: toUtcIsoString(cbtForm.expires_at),
+        starts_at: toLagosOffsetIsoString(cbtForm.starts_at),
+        expires_at: toLagosOffsetIsoString(cbtForm.expires_at),
         questions: sanitizedQuestions,
       };
 
@@ -789,6 +816,10 @@ export default function BootcampManagement() {
                                 </span>
                                 <span className="text-[11px] font-bold text-gray-500 dark:text-gray-400">
                                   CBT Date: {cbt.cbt_date || cbt.week_start_date}
+                                  {(cbt.starts_at || cbt.expires_at) &&
+                                    ` (${cbt.starts_at ? formatLagosClockLabel(cbt.starts_at) : "Anytime"} – ${
+                                      cbt.expires_at ? formatLagosClockLabel(cbt.expires_at) : "No expiry"
+                                    } WAT)`}
                                 </span>
                               </div>
                               <h3 className="text-lg font-black text-[#09314F] dark:text-white">

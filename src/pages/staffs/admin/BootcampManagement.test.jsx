@@ -131,5 +131,27 @@ describe("BootcampManagement", () => {
     const dtInputs = document.querySelectorAll('input[type="datetime-local"]');
     expect(dtInputs[0].value).toBe("2026-12-05T00:00");
     expect(dtInputs[1].value).toBe("2026-12-05T23:59");
+
+    fireEvent.change(dtInputs[0], { target: { value: "2026-12-05T14:31" } });
+    fireEvent.change(dtInputs[1], { target: { value: "2026-12-05T15:00" } });
+    fireEvent.change(screen.getByPlaceholderText(/Enter question\.\.\./i), {
+      target: { value: "Sample time check Q?" },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/Option A\.\.\./i), {
+      target: { value: "Yes" },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/Option B\.\.\./i), {
+      target: { value: "No" },
+    });
+
+    axios.post.mockResolvedValueOnce({ data: { success: true, data: { id: 99 } } });
+    fireEvent.click(screen.getByRole("button", { name: /Publish CBT/i }));
+
+    await screen.findByText(/Bootcamp CBT created/i);
+    const postedPayload = axios.post.mock.calls.find(([url]) =>
+      url.includes("/api/admin/bootcamp/cbts")
+    )?.[1];
+    expect(postedPayload.starts_at).toBe("2026-12-05T14:31:00+01:00");
+    expect(postedPayload.expires_at).toBe("2026-12-05T15:00:00+01:00");
   });
 });
