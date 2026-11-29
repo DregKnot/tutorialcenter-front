@@ -122,4 +122,48 @@ describe("BootcampCbt public page", () => {
     expect(await screen.findByText(/Invalid CBT Link/i)).toBeInTheDocument();
     expect(screen.getByText(/This CBT link is invalid or no longer exists/i)).toBeInTheDocument();
   });
+
+  test("blocks starting another CBT on the same day when already_taken_today is true", async () => {
+    axios.post.mockResolvedValueOnce({
+      data: {
+        success: true,
+        data: {
+          participant: { id: 12, full_name: "Komo Somo", phone: "08011112222" },
+          attempt: null,
+          already_taken_today: true,
+          today_attempt: {
+            cbt_id: 4,
+            title: "Morning Session - JAMB Use of English",
+            score: 18,
+            total_questions: 20,
+          },
+          record: {
+            subject_track: "jamb_maths",
+            subject_label: "JAMB Mathematics",
+            last_week: null,
+            this_week: null,
+          },
+          leaderboard: { top_three: [], my_entry: null, total_participants: 0 },
+          review: [],
+        },
+      },
+    });
+
+    render(<BootcampCbt />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /Returning Student/i }));
+    fireEvent.change(screen.getByPlaceholderText(/e\.g\. 08012345678/i), {
+      target: { value: "08011112222" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("••••"), {
+      target: { value: "1234" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Continue to My Record & CBT/i }));
+
+    expect(await screen.findByText(/Already Taken Today/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/already taken and submitted an exam today/i)
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Start CBT Now/i })).not.toBeInTheDocument();
+  });
 });

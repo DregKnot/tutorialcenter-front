@@ -34,6 +34,8 @@ export default function BootcampCbt() {
   const [issuedPin, setIssuedPin] = useState("");
   const [pinCopied, setPinCopied] = useState(false);
   const [attempt, setAttempt] = useState(null);
+  const [alreadyTakenToday, setAlreadyTakenToday] = useState(false);
+  const [todayAttempt, setTodayAttempt] = useState(null);
   const [record, setRecord] = useState(null);
   const [leaderboard, setLeaderboard] = useState({
     top_three: [],
@@ -118,6 +120,8 @@ export default function BootcampCbt() {
     if (data.cbt) setCbt(data.cbt);
     if (data.participant) setParticipant(data.participant);
     setAttempt(data.attempt || null);
+    setAlreadyTakenToday(Boolean(data.already_taken_today));
+    setTodayAttempt(data.today_attempt || null);
     setRecord(data.record || null);
     setLeaderboard(
       data.leaderboard || { top_three: [], my_entry: null, total_participants: 0 }
@@ -589,7 +593,9 @@ export default function BootcampCbt() {
                 </h2>
                 <p className="text-xs text-gray-300 mt-1">
                   {attempt?.is_completed
-                    ? `You completed this CBT with ${attempt.score} / ${attempt.total_questions} points in ${formatDurationClock(attempt.time_taken_seconds)}.`
+                    ? `You completed this CBT with ${attempt.score} / ${attempt.total_questions} points in ${formatDurationClock(attempt.time_taken_seconds)}. Come back for next week's new exam!`
+                    : alreadyTakenToday
+                    ? `You have already taken and submitted an exam today${todayAttempt?.title ? ` (${todayAttempt.title}: ${todayAttempt.score}/${todayAttempt.total_questions} pts)` : ""}. You cannot take another exam until next week's new exam.`
                     : cbt.is_open
                     ? `${cbt.questions_count} questions • ${cbt.duration_minutes} minutes • 1 point per correct answer.`
                     : cbt.closed_reason === "not_started" && cbt.starts_at
@@ -609,6 +615,10 @@ export default function BootcampCbt() {
                   >
                     {showReview ? "Hide Answers" : "Review My Answers"}
                   </button>
+                ) : alreadyTakenToday ? (
+                  <span className="px-4 py-2.5 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-200 text-xs font-black uppercase">
+                    Already Taken Today
+                  </span>
                 ) : cbt.is_open ? (
                   <button
                     type="button"
