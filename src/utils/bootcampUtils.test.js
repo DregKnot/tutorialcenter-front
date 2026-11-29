@@ -3,6 +3,7 @@ import {
   isGroupMasterClass,
   matchClassForBootcampTrack,
   getBootcampCardSummary,
+  buildSingleDayWindowInputs,
 } from "./bootcampUtils";
 
 describe("bootcampUtils", () => {
@@ -63,5 +64,16 @@ describe("bootcampUtils", () => {
     expect(matchClassForBootcampTrack(classes, BOOTCAMP_TRACKS[1])?.id).toBe(11);
     expect(matchClassForBootcampTrack(classes, BOOTCAMP_TRACKS[2])?.id).toBe(12);
     expect(matchClassForBootcampTrack(classes, BOOTCAMP_TRACKS[3])?.id).toBe(13);
+  });
+
+  test("builds 1-day open/close window inputs from selected CBT date", () => {
+    expect(buildSingleDayWindowInputs("2026-12-05")).toEqual({
+      starts_at: "2026-12-05T00:00",
+      expires_at: "2026-12-05T23:59",
+    });
+    expect(buildSingleDayWindowInputs("")).toEqual({
+      starts_at: "",
+      expires_at: "",
+    });
   });
 });

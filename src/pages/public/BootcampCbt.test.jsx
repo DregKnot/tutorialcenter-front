@@ -105,6 +105,7 @@ describe("BootcampCbt public page", () => {
     fireEvent.click(screen.getByRole("button", { name: /I Have Saved It/i }));
 
     expect(await screen.findByText(/Welcome, Chinedu Okafor/i)).toBeInTheDocument();
+    expect(screen.getByText(/Previous CBT & This CBT/i)).toBeInTheDocument();
     expect(screen.getByText(/Week 1 - JAMB Maths/i)).toBeInTheDocument();
     expect(screen.getByText("Adaeze N.")).toBeInTheDocument();
     expect(screen.getByTestId("my-pinned-rank-row")).toHaveTextContent("#7");

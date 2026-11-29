@@ -536,7 +536,7 @@ export default function BootcampCbt() {
               </span>
               <h2 className="text-xl font-black mt-1">{participant?.full_name}</h2>
               <p className="text-xs text-gray-300 mt-1">
-                Take a screenshot or copy this 4-digit secret PIN. You will need it with your phone number for next week's CBT.
+                Take a screenshot or copy this 4-digit secret PIN. You will need it with your phone number for future Bootcamp CBTs.
               </p>
             </div>
 
@@ -582,7 +582,7 @@ export default function BootcampCbt() {
             <div className="bg-gradient-to-br from-[#0F2843] to-[#163b61] border border-white/15 rounded-3xl p-6 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-5">
               <div>
                 <span className="text-[10px] font-black uppercase tracking-widest text-[#BB9E7F]">
-                  {cbt.subject_label} • Week of {cbt.week_start_date}
+                  {cbt.subject_label} • {cbt.cbt_date || cbt.week_start_date}
                 </span>
                 <h2 className="text-xl sm:text-2xl font-black mt-1">
                   Welcome, {participant?.full_name}
@@ -622,21 +622,21 @@ export default function BootcampCbt() {
               </div>
             </div>
 
-            {/* My Subject Record: Strictly This Week & Last Week */}
+            {/* My Subject Record: This CBT & Previous CBT */}
             <div className="bg-[#0F2843] border border-white/10 rounded-3xl p-6 space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-black uppercase tracking-wider text-[#BB9E7F]">
                   Your {record?.subject_label || cbt.subject_label} Record
                 </h3>
                 <span className="text-[11px] text-gray-400 font-semibold">
-                  Last Week & This Week
+                  Previous CBT & This CBT
                 </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="p-4 rounded-2xl bg-white/5 border border-white/10">
                   <span className="text-[10px] font-black uppercase tracking-wider text-gray-400 block">
-                    Last Week
+                    Previous CBT
                   </span>
                   {record?.last_week ? (
                     <div className="mt-1.5">
@@ -651,14 +651,14 @@ export default function BootcampCbt() {
                     </div>
                   ) : (
                     <p className="text-sm font-bold text-gray-400 mt-2">
-                      No score recorded last week
+                      No previous score recorded
                     </p>
                   )}
                 </div>
 
                 <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-400/30">
                   <span className="text-[10px] font-black uppercase tracking-wider text-emerald-300 block">
-                    This Week
+                    This CBT
                   </span>
                   {record?.this_week ? (
                     <div className="mt-1.5">

@@ -102,7 +102,7 @@ describe("BootcampManagement", () => {
     expect(screen.queryByText("Switch Class")).not.toBeInTheDocument();
     expect(screen.queryByText("Edit Class")).not.toBeInTheDocument();
     expect(screen.getByText("Week 1 - JAMB Use of English")).toBeInTheDocument();
-    expect(screen.getByText("Create Weekly CBT")).toBeInTheDocument();
+    expect(screen.getByText("Create Bootcamp CBT")).toBeInTheDocument();
   });
 
   test("hides mutating action buttons for read-only COO role while keeping copy links", async () => {
@@ -111,17 +111,25 @@ describe("BootcampManagement", () => {
     render(<BootcampManagement />);
 
     expect(await screen.findByText("Blessing Adeyemi")).toBeInTheDocument();
-    expect(screen.queryByText("Create Weekly CBT")).not.toBeInTheDocument();
+    expect(screen.queryByText("Create Bootcamp CBT")).not.toBeInTheDocument();
     expect(screen.queryByText("Edit Questions")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Copy Class Link/i })).toBeInTheDocument();
   });
 
-  test("opens Create Weekly CBT modal defaulted to 20 question slots", async () => {
+  test("opens Create Bootcamp CBT modal with 20 slots and auto-sets 1-day open/close window", async () => {
     render(<BootcampManagement />);
 
-    const createBtn = await screen.findByRole("button", { name: /Create Weekly CBT/i });
+    const createBtn = await screen.findByRole("button", { name: /Create Bootcamp CBT/i });
     fireEvent.click(createBtn);
 
     expect(await screen.findByText(/20 Slots/i)).toBeInTheDocument();
+    expect(screen.getByText(/CBT Date \(1-Day Test\)/i)).toBeInTheDocument();
+
+    const dateInput = document.querySelector('input[type="date"]');
+    fireEvent.change(dateInput, { target: { value: "2026-12-05" } });
+
+    const dtInputs = document.querySelectorAll('input[type="datetime-local"]');
+    expect(dtInputs[0].value).toBe("2026-12-05T00:00");
+    expect(dtInputs[1].value).toBe("2026-12-05T23:59");
   });
 });

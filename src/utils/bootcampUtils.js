@@ -169,6 +169,30 @@ export const getBootcampCardSummary = (cls, track) => {
 };
 
 /**
+ * Returns today's YYYY-MM-DD in Africa/Lagos.
+ */
+export const getTodayLagosYMD = () => {
+  const lagosNow = new Date(
+    new Date().toLocaleString("en-US", { timeZone: "Africa/Lagos" })
+  );
+  const y = lagosNow.getFullYear();
+  const m = String(lagosNow.getMonth() + 1).padStart(2, "0");
+  const d = String(lagosNow.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+};
+
+/**
+ * Returns default 1-day datetime-local strings (00:00 to 23:59) for a given YYYY-MM-DD date.
+ */
+export const buildSingleDayWindowInputs = (dateYmd) => {
+  if (!dateYmd) return { starts_at: "", expires_at: "" };
+  return {
+    starts_at: `${dateYmd}T00:00`,
+    expires_at: `${dateYmd}T23:59`,
+  };
+};
+
+/**
  * Returns the Monday YYYY-MM-DD of the current week in Africa/Lagos.
  */
 export const getCurrentWeekMondayYMD = () => {

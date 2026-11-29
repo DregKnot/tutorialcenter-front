@@ -8,7 +8,8 @@ import {
   BOOTCAMP_TRACKS,
   matchClassForBootcampTrack,
   getBootcampCardSummary,
-  getCurrentWeekMondayYMD,
+  getTodayLagosYMD,
+  buildSingleDayWindowInputs,
   formatDurationClock,
 } from "../../../utils/bootcampUtils.js";
 
@@ -83,14 +84,18 @@ export default function BootcampManagement() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingCbtId, setEditingCbtId] = useState(null);
   const [savingCbt, setSavingCbt] = useState(false);
-  const [cbtForm, setCbtForm] = useState({
-    title: "Week 1 - JAMB Use of English",
-    subject_track: "jamb_english",
-    week_start_date: getCurrentWeekMondayYMD(),
-    duration_minutes: 20,
-    starts_at: "",
-    expires_at: "",
-    is_active: true,
+  const [cbtForm, setCbtForm] = useState(() => {
+    const todayYmd = getTodayLagosYMD();
+    const win = buildSingleDayWindowInputs(todayYmd);
+    return {
+      title: "Day 1 - JAMB Use of English",
+      subject_track: "jamb_english",
+      cbt_date: todayYmd,
+      duration_minutes: 20,
+      starts_at: win.starts_at,
+      expires_at: win.expires_at,
+      is_active: true,
+    };
   });
   const [cbtQuestions, setCbtQuestions] = useState(() => buildInitialQuestions(20));
   const [activeQuestionIdx, setActiveQuestionIdx] = useState(0);
@@ -196,21 +201,39 @@ export default function BootcampManagement() {
   // --- CBT EDITOR HANDLERS ---
   const openCreateCbt = (defaultTrackKey = "jamb_english") => {
     const track = BOOTCAMP_TRACKS.find((t) => t.key === defaultTrackKey) || BOOTCAMP_TRACKS[0];
-    const nextWeekNum =
-      cbts.filter((c) => c.subject_track === track.key).length + 1;
+    const nextNum = cbts.filter((c) => c.subject_track === track.key).length + 1;
+    const todayYmd = getTodayLagosYMD();
+    const win = buildSingleDayWindowInputs(todayYmd);
     setEditingCbtId(null);
     setCbtForm({
-      title: `Week ${nextWeekNum} - ${track.label}`,
+      title: `CBT ${nextNum} - ${track.label}`,
       subject_track: track.key,
-      week_start_date: getCurrentWeekMondayYMD(),
+      cbt_date: todayYmd,
       duration_minutes: 20,
-      starts_at: "",
-      expires_at: "",
+      starts_at: win.starts_at,
+      expires_at: win.expires_at,
       is_active: true,
     });
     setCbtQuestions(buildInitialQuestions(20));
     setActiveQuestionIdx(0);
     setEditorOpen(true);
+  };
+
+  const handleCbtDateChange = (nextDateYmd) => {
+    setCbtForm((prev) => {
+      const startTimePart = prev.starts_at?.includes("T")
+        ? prev.starts_at.split("T")[1]
+        : "00:00";
+      const endTimePart = prev.expires_at?.includes("T")
+        ? prev.expires_at.split("T")[1]
+        : "23:59";
+      return {
+        ...prev,
+        cbt_date: nextDateYmd,
+        starts_at: nextDateYmd ? `${nextDateYmd}T${startTimePart}` : "",
+        expires_at: nextDateYmd ? `${nextDateYmd}T${endTimePart}` : "",
+      };
+    });
   };
 
   const openEditCbt = async (cbt) => {
@@ -241,7 +264,7 @@ export default function BootcampManagement() {
       setCbtForm({
         title: loadedCbt.title || "",
         subject_track: loadedCbt.subject_track || "jamb_english",
-        week_start_date: loadedCbt.week_start_date || getCurrentWeekMondayYMD(),
+        cbt_date: loadedCbt.cbt_date || loadedCbt.week_start_date || getTodayLagosYMD(),
         duration_minutes: loadedCbt.duration_minutes || 20,
         starts_at: toLocalDateTimeInput(loadedCbt.starts_at),
         expires_at: toLocalDateTimeInput(loadedCbt.expires_at),
@@ -336,6 +359,8 @@ export default function BootcampManagement() {
     try {
       const payload = {
         ...cbtForm,
+        cbt_date: cbtForm.cbt_date,
+        week_start_date: cbtForm.cbt_date,
         duration_minutes: Number(cbtForm.duration_minutes) || 20,
         starts_at: toUtcIsoString(cbtForm.starts_at),
         expires_at: toUtcIsoString(cbtForm.expires_at),
@@ -470,7 +495,7 @@ export default function BootcampManagement() {
         </div>
       )}
 
-      <div className="max-w-[1550px] mx-auto p-4 sm:p-6 lg:p-8 space-y-8">
+      <div className="max-w-[1550px] mx-auto p-4 sm:p-6 lg:p-8 space-y-8 text-gray-900 dark:text-gray-100">
         {/* ── HEADER ────────────────────────────────────────────────────────── */}
         <div className="bg-gradient-to-br from-[#09314F] via-[#0F2843] to-[#173f66] rounded-3xl p-6 sm:p-8 text-white shadow-xl border border-white/10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div>
@@ -478,15 +503,15 @@ export default function BootcampManagement() {
               <span className="px-3 py-1 bg-[#BB9E7F]/20 text-[#BB9E7F] border border-[#BB9E7F]/30 rounded-full text-[10px] font-black uppercase tracking-widest">
                 Bootcamp Operations
               </span>
-              <span className="text-xs text-white/70 font-medium">
-                Mon–Thu Free Classes & Unlisted Weekly CBTs
+              <span className="text-xs text-white/75 font-medium">
+                Mon–Thu Free Classes & Unlisted 1-Day CBTs
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
               Bootcamp Command Center
             </h1>
             <p className="text-xs sm:text-sm text-gray-300 mt-1 max-w-2xl">
-              Share the Monday–Thursday Maths & English class links directly from here, publish weekly 20+ question CBTs, and manage participant access PINs.
+              Share the Monday–Thursday Maths & English class links directly from here, publish 1-day 20+ question CBTs, and manage participant access PINs.
             </p>
           </div>
 
@@ -506,7 +531,7 @@ export default function BootcampManagement() {
                 className="px-5 py-3 bg-[#BB9E7F] hover:bg-white text-[#09314F] rounded-2xl text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-lg transition-all"
               >
                 <Icon icon="lucide:file-plus-2" className="w-4 h-4" />
-                Create Weekly CBT
+                Create Bootcamp CBT
               </button>
             </div>
           )}
@@ -528,7 +553,7 @@ export default function BootcampManagement() {
             <button
               type="button"
               onClick={fetchClasses}
-              className="self-start sm:self-auto px-3.5 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-xs font-bold text-gray-700 dark:text-gray-200 hover:bg-gray-50 flex items-center gap-1.5"
+              className="self-start sm:self-auto px-3.5 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-xs font-bold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 flex items-center gap-1.5"
             >
               <Icon icon="lucide:refresh-cw" className={`w-3.5 h-3.5 ${classesLoading ? "animate-spin" : ""}`} />
               Refresh Classes
@@ -609,7 +634,7 @@ export default function BootcampManagement() {
                         className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all ${
                           copiedId === `class-${track.key}`
                             ? "bg-emerald-600 text-white"
-                            : "bg-[#09314F] hover:bg-[#124b78] text-white"
+                            : "bg-[#09314F] hover:bg-[#124b78] dark:bg-[#195382] dark:hover:bg-[#21669e] text-white"
                         }`}
                       >
                         <Icon
@@ -648,20 +673,20 @@ export default function BootcampManagement() {
                 onClick={() => setActiveSectionTab("cbts")}
                 className={`px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 ${
                   activeSectionTab === "cbts"
-                    ? "bg-[#09314F] text-white shadow-md"
-                    : "bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-800"
+                    ? "bg-[#09314F] dark:bg-[#195382] text-white shadow-md"
+                    : "bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800"
                 }`}
               >
                 <Icon icon="lucide:clipboard-list" className="w-4 h-4" />
-                Weekly CBTs ({cbts.length})
+                Bootcamp CBTs ({cbts.length})
               </button>
               <button
                 type="button"
                 onClick={() => setActiveSectionTab("participants")}
                 className={`px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 ${
                   activeSectionTab === "participants"
-                    ? "bg-[#09314F] text-white shadow-md"
-                    : "bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-800"
+                    ? "bg-[#09314F] dark:bg-[#195382] text-white shadow-md"
+                    : "bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800"
                 }`}
               >
                 <Icon icon="lucide:users" className="w-4 h-4" />
@@ -677,7 +702,7 @@ export default function BootcampManagement() {
                   className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
                     activeTrackFilter === "all"
                       ? "bg-[#BB9E7F] text-[#09314F]"
-                      : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300"
+                      : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700"
                   }`}
                 >
                   All Subjects
@@ -690,7 +715,7 @@ export default function BootcampManagement() {
                     className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
                       activeTrackFilter === t.key
                         ? "bg-[#BB9E7F] text-[#09314F]"
-                        : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300"
+                        : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700"
                     }`}
                   >
                     {t.shortLabel}
@@ -714,18 +739,18 @@ export default function BootcampManagement() {
                 </div>
               ) : filteredCbts.length === 0 ? (
                 <div className="bg-white dark:bg-gray-900 rounded-3xl border-2 border-dashed border-gray-200 dark:border-gray-800 p-12 text-center">
-                  <Icon icon="lucide:file-question" className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+                  <Icon icon="lucide:file-question" className="w-12 h-12 text-gray-300 dark:text-gray-600 mx-auto mb-3" />
                   <h3 className="text-base font-black text-gray-800 dark:text-white">
                     No Bootcamp CBTs Created Yet
                   </h3>
                   <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 max-w-md mx-auto">
-                    Create a weekly CBT (default 20 questions, expandable anytime) to get an unlisted public link to share with Bootcamp students.
+                    Create a 1-day CBT (default 20 questions, expandable anytime) to get an unlisted public link to share with Bootcamp students.
                   </p>
                   {!isReadOnly && (
                     <button
                       type="button"
                       onClick={() => openCreateCbt()}
-                      className="mt-4 px-5 py-2.5 bg-[#09314F] text-white rounded-xl text-xs font-black uppercase tracking-wider"
+                      className="mt-4 px-5 py-2.5 bg-[#09314F] dark:bg-[#195382] hover:bg-[#124b78] dark:hover:bg-[#21669e] text-white rounded-xl text-xs font-black uppercase tracking-wider"
                     >
                       Create First CBT
                     </button>
@@ -748,7 +773,7 @@ export default function BootcampManagement() {
                               <div className="flex items-center gap-2 flex-wrap mb-1.5">
                                 <span
                                   className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase border ${
-                                    trackMeta?.badgeBg || "bg-gray-100 text-gray-700"
+                                    trackMeta?.badgeBg || "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700"
                                   }`}
                                 >
                                   {cbt.subject_label}
@@ -757,13 +782,13 @@ export default function BootcampManagement() {
                                   className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase ${
                                     cbt.is_open
                                       ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
-                                      : "bg-gray-200 text-gray-600 dark:bg-gray-800 dark:text-gray-400"
+                                      : "bg-gray-200 text-gray-600 dark:bg-gray-800 dark:text-gray-300"
                                   }`}
                                 >
                                   {cbt.is_open ? "Live Link" : "Paused / Closed"}
                                 </span>
-                                <span className="text-[11px] font-bold text-gray-400">
-                                  Week of {cbt.week_start_date}
+                                <span className="text-[11px] font-bold text-gray-500 dark:text-gray-400">
+                                  CBT Date: {cbt.cbt_date || cbt.week_start_date}
                                 </span>
                               </div>
                               <h3 className="text-lg font-black text-[#09314F] dark:text-white">
@@ -775,7 +800,7 @@ export default function BootcampManagement() {
                               <span className="text-xs font-black text-[#09314F] dark:text-[#BB9E7F] block">
                                 {cbt.questions_count} Qs
                               </span>
-                              <span className="text-[11px] font-semibold text-gray-400">
+                              <span className="text-[11px] font-semibold text-gray-500 dark:text-gray-400">
                                 {cbt.duration_minutes} mins
                               </span>
                             </div>
@@ -784,7 +809,7 @@ export default function BootcampManagement() {
                           {/* Stats strip */}
                           <div className="grid grid-cols-2 gap-3 bg-gray-50 dark:bg-gray-800/60 p-3 rounded-2xl border border-gray-100 dark:border-gray-800 text-xs">
                             <div>
-                              <span className="text-[10px] font-bold uppercase text-gray-400 block">
+                              <span className="text-[10px] font-bold uppercase text-gray-500 dark:text-gray-400 block">
                                 Submissions
                               </span>
                               <span className="font-black text-gray-900 dark:text-white">
@@ -792,7 +817,7 @@ export default function BootcampManagement() {
                               </span>
                             </div>
                             <div>
-                              <span className="text-[10px] font-bold uppercase text-gray-400 block">
+                              <span className="text-[10px] font-bold uppercase text-gray-500 dark:text-gray-400 block">
                                 Current #1
                               </span>
                               <span className="font-black text-amber-600 dark:text-amber-400 truncate block">
@@ -810,7 +835,7 @@ export default function BootcampManagement() {
                               type="text"
                               readOnly
                               value={publicUrl}
-                              className="bg-transparent text-xs font-mono text-gray-700 dark:text-gray-300 w-full focus:outline-none"
+                              className="bg-transparent text-xs font-mono text-gray-700 dark:text-gray-200 w-full focus:outline-none"
                             />
                             <button
                               type="button"
@@ -820,7 +845,7 @@ export default function BootcampManagement() {
                               className={`px-3 py-1.5 rounded-lg text-[11px] font-black uppercase shrink-0 transition-all ${
                                 copiedId === `cbt-${cbt.id}`
                                   ? "bg-emerald-600 text-white"
-                                  : "bg-[#09314F] text-white hover:opacity-90"
+                                  : "bg-[#09314F] dark:bg-[#195382] text-white hover:opacity-90"
                               }`}
                             >
                               {copiedId === `cbt-${cbt.id}` ? "Copied" : "Copy"}
@@ -833,9 +858,9 @@ export default function BootcampManagement() {
                           <button
                             type="button"
                             onClick={() => handleOpenResults(cbt)}
-                            className="px-3.5 py-2 bg-blue-50 dark:bg-blue-950/40 text-[#09314F] dark:text-blue-300 rounded-xl text-xs font-extrabold flex items-center gap-1.5 hover:bg-blue-100"
+                            className="px-3.5 py-2 bg-blue-50 dark:bg-blue-950/40 text-[#09314F] dark:text-blue-300 rounded-xl text-xs font-extrabold flex items-center gap-1.5 hover:bg-blue-100 dark:hover:bg-blue-900/50"
                           >
-                            <Icon icon="lucide:trophy" className="w-4 h-4 text-amber-500" />
+                            <Icon icon="lucide:trophy" className="w-4 h-4 text-amber-500 dark:text-amber-400" />
                             Results ({cbt.submitted_attempts_count})
                           </button>
 
@@ -844,21 +869,21 @@ export default function BootcampManagement() {
                               <button
                                 type="button"
                                 onClick={() => openEditCbt(cbt)}
-                                className="px-3 py-2 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 rounded-xl text-xs font-bold hover:bg-gray-200"
+                                className="px-3 py-2 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 rounded-xl text-xs font-bold hover:bg-gray-200 dark:hover:bg-gray-700"
                               >
                                 Edit Questions
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleToggleActive(cbt)}
-                                className="px-3 py-2 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 rounded-xl text-xs font-bold"
+                                className="px-3 py-2 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 rounded-xl text-xs font-bold hover:bg-amber-100 dark:hover:bg-amber-900/50"
                               >
                                 {cbt.is_active ? "Pause" : "Activate"}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleRegenerateToken(cbt)}
-                                className="p-2 bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 rounded-xl hover:text-[#09314F]"
+                                className="p-2 bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 rounded-xl hover:text-[#09314F] dark:hover:text-white hover:bg-gray-200 dark:hover:bg-gray-700"
                                 title="Regenerate unlisted link"
                               >
                                 <Icon icon="lucide:refresh-ccw" className="w-4 h-4" />
@@ -866,7 +891,7 @@ export default function BootcampManagement() {
                               <button
                                 type="button"
                                 onClick={() => handleDeleteCbt(cbt)}
-                                className="p-2 bg-rose-50 dark:bg-rose-950/40 text-rose-600 rounded-xl hover:bg-rose-100"
+                                className="p-2 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 rounded-xl hover:bg-rose-100 dark:hover:bg-rose-900/50"
                                 title="Delete CBT"
                               >
                                 <Icon icon="lucide:trash-2" className="w-4 h-4" />
@@ -893,7 +918,7 @@ export default function BootcampManagement() {
                     </p>
                     <p className="text-sm font-bold text-gray-800 dark:text-white mt-0.5">
                       {resetPinResult.full_name} ({resetPinResult.phone_raw}) →{" "}
-                      <span className="font-mono text-lg font-black text-emerald-700 dark:text-emerald-300 bg-white dark:bg-black/40 px-2.5 py-0.5 rounded-lg border border-emerald-200">
+                      <span className="font-mono text-lg font-black text-emerald-700 dark:text-emerald-300 bg-white dark:bg-black/40 px-2.5 py-0.5 rounded-lg border border-emerald-200 dark:border-emerald-700">
                         {resetPinResult.new_pin}
                       </span>
                     </p>
@@ -908,14 +933,14 @@ export default function BootcampManagement() {
                           "Secret PIN copied to clipboard!"
                         )
                       }
-                      className="px-4 py-2 bg-emerald-600 text-white rounded-xl text-xs font-black uppercase"
+                      className="px-4 py-2 bg-emerald-600 text-white rounded-xl text-xs font-black uppercase hover:bg-emerald-700"
                     >
                       Copy PIN
                     </button>
                     <button
                       type="button"
                       onClick={() => setResetPinResult(null)}
-                      className="px-3 py-2 text-xs font-bold text-gray-500"
+                      className="px-3 py-2 text-xs font-bold text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white"
                     >
                       Dismiss
                     </button>
@@ -928,34 +953,34 @@ export default function BootcampManagement() {
                   <div className="relative w-full sm:w-80">
                     <Icon
                       icon="lucide:search"
-                      className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2"
+                      className="w-4 h-4 text-gray-400 dark:text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2"
                     />
                     <input
                       type="text"
                       placeholder="Search name or phone number..."
                       value={participantSearch}
                       onChange={(e) => setParticipantSearch(e.target.value)}
-                      className="w-full pl-10 pr-4 py-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-xs font-semibold text-gray-800 dark:text-white focus:outline-none"
+                      className="w-full pl-10 pr-4 py-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-xs font-semibold text-gray-800 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none"
                     />
                   </div>
-                  <span className="text-xs font-bold text-gray-400">
+                  <span className="text-xs font-bold text-gray-500 dark:text-gray-400">
                     {participants.length} registered participants
                   </span>
                 </div>
 
                 {participantsLoading ? (
-                  <div className="p-10 text-center text-xs font-bold text-gray-400">
+                  <div className="p-10 text-center text-xs font-bold text-gray-500 dark:text-gray-400">
                     Loading participants...
                   </div>
                 ) : participants.length === 0 ? (
-                  <div className="p-10 text-center text-xs font-bold text-gray-400">
+                  <div className="p-10 text-center text-xs font-bold text-gray-500 dark:text-gray-400">
                     No registered Bootcamp CBT participants yet.
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse text-xs">
                       <thead>
-                        <tr className="bg-gray-50 dark:bg-gray-800/60 text-gray-400 uppercase font-black text-[10px] tracking-wider border-b border-gray-100 dark:border-gray-800">
+                        <tr className="bg-gray-50 dark:bg-gray-800/60 text-gray-500 dark:text-gray-400 uppercase font-black text-[10px] tracking-wider border-b border-gray-100 dark:border-gray-800">
                           <th className="py-3.5 px-5">Student Name</th>
                           <th className="py-3.5 px-5">Phone Number</th>
                           <th className="py-3.5 px-5 text-center">CBTs Taken</th>
@@ -972,7 +997,7 @@ export default function BootcampManagement() {
                             <td className="py-3.5 px-5 font-mono text-gray-600 dark:text-gray-300">
                               {p.phone_raw}
                             </td>
-                            <td className="py-3.5 px-5 text-center font-bold">
+                            <td className="py-3.5 px-5 text-center font-bold text-gray-800 dark:text-gray-200">
                               {p.completed_cbts_count}
                             </td>
                             <td className="py-3.5 px-5 text-center font-black text-[#09314F] dark:text-[#BB9E7F]">
@@ -983,7 +1008,7 @@ export default function BootcampManagement() {
                                 <button
                                   type="button"
                                   onClick={() => handleResetParticipantPin(p)}
-                                  className="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 rounded-lg font-extrabold text-[11px]"
+                                  className="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900/50 text-amber-800 dark:text-amber-300 rounded-lg font-extrabold text-[11px]"
                                 >
                                   Reset PIN
                                 </button>
@@ -1012,16 +1037,16 @@ export default function BootcampManagement() {
             <div className="px-6 py-4 bg-[#09314F] text-white flex items-center justify-between shrink-0">
               <div>
                 <h3 className="text-lg font-black">
-                  {editingCbtId ? "Edit Bootcamp CBT" : "Create Weekly Bootcamp CBT"}
+                  {editingCbtId ? "Edit Bootcamp CBT" : "Create Bootcamp CBT"}
                 </h3>
                 <p className="text-xs text-white/75">
-                  Default 20 questions — add as many extra questions as needed ({populatedCount} filled).
+                  1-day CBT schedule with 20 default questions — add extra slots as needed ({populatedCount} filled).
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setEditorOpen(false)}
-                className="p-2 rounded-xl bg-white/10 hover:bg-white/20"
+                className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white"
               >
                 <Icon icon="lucide:x" className="w-5 h-5" />
               </button>
@@ -1032,7 +1057,7 @@ export default function BootcampManagement() {
               {/* CBT Metadata Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 bg-gray-50 dark:bg-gray-800/50 p-4 rounded-2xl border border-gray-200 dark:border-gray-800">
                 <div className="sm:col-span-2">
-                  <label className="block text-[10px] font-black uppercase tracking-wider text-gray-500 mb-1">
+                  <label className="block text-[10px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">
                     CBT Title
                   </label>
                   <input
@@ -1040,13 +1065,13 @@ export default function BootcampManagement() {
                     required
                     value={cbtForm.title}
                     onChange={(e) => setCbtForm((p) => ({ ...p, title: e.target.value }))}
-                    placeholder="e.g. Week 1 - JAMB Use of English"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-sm font-bold text-gray-900 dark:text-white"
+                    placeholder="e.g. CBT 1 - JAMB Use of English"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-sm font-bold text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-black uppercase tracking-wider text-gray-500 mb-1">
+                  <label className="block text-[10px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">
                     Subject Track
                   </label>
                   <select
@@ -1065,22 +1090,20 @@ export default function BootcampManagement() {
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-black uppercase tracking-wider text-gray-500 mb-1">
-                    Week Starting (Monday)
+                  <label className="block text-[10px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">
+                    CBT Date (1-Day Test)
                   </label>
                   <input
                     type="date"
                     required
-                    value={cbtForm.week_start_date}
-                    onChange={(e) =>
-                      setCbtForm((p) => ({ ...p, week_start_date: e.target.value }))
-                    }
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-sm font-bold text-gray-900 dark:text-white"
+                    value={cbtForm.cbt_date}
+                    onChange={(e) => handleCbtDateChange(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-sm font-bold text-gray-900 dark:text-white dark:[color-scheme:dark]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-black uppercase tracking-wider text-gray-500 mb-1">
+                  <label className="block text-[10px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">
                     Timer (Minutes)
                   </label>
                   <input
@@ -1096,26 +1119,26 @@ export default function BootcampManagement() {
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-black uppercase tracking-wider text-gray-500 mb-1">
-                    Opens At (Optional)
+                  <label className="block text-[10px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">
+                    Opens At (1-Day Window)
                   </label>
                   <input
                     type="datetime-local"
                     value={cbtForm.starts_at}
                     onChange={(e) => setCbtForm((p) => ({ ...p, starts_at: e.target.value }))}
-                    className="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-xs font-bold text-gray-900 dark:text-white"
+                    className="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-xs font-bold text-gray-900 dark:text-white dark:[color-scheme:dark]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-black uppercase tracking-wider text-gray-500 mb-1">
-                    Expires At (Optional)
+                  <label className="block text-[10px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">
+                    Closes At (Auto-Expiry)
                   </label>
                   <input
                     type="datetime-local"
                     value={cbtForm.expires_at}
                     onChange={(e) => setCbtForm((p) => ({ ...p, expires_at: e.target.value }))}
-                    className="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-xs font-bold text-gray-900 dark:text-white"
+                    className="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-xs font-bold text-gray-900 dark:text-white dark:[color-scheme:dark]"
                   />
                 </div>
 
@@ -1127,13 +1150,17 @@ export default function BootcampManagement() {
                       onChange={(e) =>
                         setCbtForm((p) => ({ ...p, is_active: e.target.checked }))
                       }
-                      className="rounded text-[#09314F]"
+                      className="rounded text-[#09314F] dark:[color-scheme:dark]"
                     />
                     <span className="text-xs font-extrabold text-gray-800 dark:text-white">
                       Link Active Immediately
                     </span>
                   </label>
                 </div>
+
+                <p className="sm:col-span-2 lg:col-span-4 text-[11px] text-gray-500 dark:text-gray-400">
+                  Selecting a <strong>CBT Date</strong> automatically sets the open window to that single day (12:00 AM – 11:59 PM). Adjust times or clear <em>Closes At</em> if you prefer keeping the link open until paused manually.
+                </p>
               </div>
 
               {/* Question Number Navigator */}
@@ -1149,7 +1176,7 @@ export default function BootcampManagement() {
                         setCbtQuestions((prev) => [...prev, createEmptyQuestion()]);
                         setActiveQuestionIdx(cbtQuestions.length);
                       }}
-                      className="px-3 py-1.5 bg-[#09314F] text-white rounded-xl text-xs font-bold flex items-center gap-1"
+                      className="px-3 py-1.5 bg-[#09314F] dark:bg-[#195382] hover:bg-[#124b78] dark:hover:bg-[#21669e] text-white rounded-xl text-xs font-bold flex items-center gap-1"
                     >
                       <Icon icon="lucide:plus" className="w-3.5 h-3.5" /> Add Question
                     </button>
@@ -1158,7 +1185,7 @@ export default function BootcampManagement() {
                       onClick={() =>
                         setCbtQuestions((prev) => [...prev, ...buildInitialQuestions(5)])
                       }
-                      className="px-3 py-1.5 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 rounded-xl text-xs font-bold"
+                      className="px-3 py-1.5 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-xl text-xs font-bold"
                     >
                       +5 Slots
                     </button>
@@ -1176,10 +1203,10 @@ export default function BootcampManagement() {
                         onClick={() => setActiveQuestionIdx(idx)}
                         className={`w-9 h-9 rounded-xl text-xs font-black transition-all border ${
                           isCurrent
-                            ? "bg-[#09314F] text-white border-[#09314F] scale-105 shadow-md"
+                            ? "bg-[#09314F] dark:bg-[#BB9E7F] text-white dark:text-[#09314F] border-[#09314F] dark:border-[#BB9E7F] scale-105 shadow-md"
                             : isFilled
                             ? "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-700"
-                            : "bg-gray-50 text-gray-500 border-gray-200 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-700"
+                            : "bg-gray-50 text-gray-500 border-gray-200 dark:bg-gray-800 dark:text-gray-200 dark:border-gray-700"
                         }`}
                       >
                         {idx + 1}
@@ -1214,7 +1241,7 @@ export default function BootcampManagement() {
 
                   {/* Quick Math Symbols */}
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-[10px] font-black uppercase text-gray-400 mr-1">
+                    <span className="text-[10px] font-black uppercase text-gray-500 dark:text-gray-400 mr-1">
                       Insert Symbol:
                     </span>
                     {MATH_SYMBOLS.map((sym) => (
@@ -1226,7 +1253,7 @@ export default function BootcampManagement() {
                             question_text: activeQuestion.question_text + sym,
                           })
                         }
-                        className="px-2 py-1 text-xs font-bold bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg hover:bg-gray-100"
+                        className="px-2 py-1 text-xs font-bold bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100 border border-gray-200 dark:border-gray-700 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
                       >
                         {sym}
                       </button>
@@ -1234,7 +1261,7 @@ export default function BootcampManagement() {
                   </div>
 
                   <div>
-                    <label className="block text-[10px] font-black uppercase tracking-wider text-gray-500 mb-1">
+                    <label className="block text-[10px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">
                       Passage / Instruction (Optional — useful for English)
                     </label>
                     <textarea
@@ -1244,12 +1271,12 @@ export default function BootcampManagement() {
                         updateQuestion(activeQuestionIdx, { passage_text: e.target.value })
                       }
                       placeholder="Optional comprehension passage or instruction..."
-                      className="w-full px-3.5 py-2 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-xs text-gray-800 dark:text-white"
+                      className="w-full px-3.5 py-2 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-xs text-gray-800 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[10px] font-black uppercase tracking-wider text-gray-500 mb-1">
+                    <label className="block text-[10px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">
                       Question Text
                     </label>
                     <textarea
@@ -1259,13 +1286,13 @@ export default function BootcampManagement() {
                         updateQuestion(activeQuestionIdx, { question_text: e.target.value })
                       }
                       placeholder="Enter question..."
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-sm font-medium text-gray-900 dark:text-white"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-sm font-medium text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
                     />
                   </div>
 
                   {/* Optional Diagram Image */}
                   <div className="flex items-center gap-3 flex-wrap">
-                    <label className="px-3 py-2 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl text-xs font-bold cursor-pointer flex items-center gap-1.5">
+                    <label className="px-3 py-2 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl text-xs font-bold cursor-pointer flex items-center gap-1.5">
                       <Icon icon="lucide:image" className="w-4 h-4 text-[#09314F] dark:text-[#BB9E7F]" />
                       <span>
                         {uploadingImgIdx === activeQuestionIdx ? "Uploading..." : "Attach Image"}
@@ -1284,12 +1311,12 @@ export default function BootcampManagement() {
                         <img
                           src={activeQuestion.image_url}
                           alt="Question diagram"
-                          className="h-10 w-10 object-cover rounded-lg border"
+                          className="h-10 w-10 object-cover rounded-lg border border-gray-200 dark:border-gray-700"
                         />
                         <button
                           type="button"
                           onClick={() => updateQuestion(activeQuestionIdx, { image_url: "" })}
-                          className="text-xs font-bold text-rose-500"
+                          className="text-xs font-bold text-rose-500 dark:text-rose-400"
                         >
                           Remove
                         </button>
@@ -1331,7 +1358,7 @@ export default function BootcampManagement() {
                               updateQuestionOption(activeQuestionIdx, optIdx, e.target.value)
                             }
                             placeholder={`Option ${opt.key}...`}
-                            className="flex-1 bg-transparent text-sm text-gray-900 dark:text-white focus:outline-none"
+                            className="flex-1 bg-transparent text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none"
                           />
                         </div>
                       );
@@ -1339,7 +1366,7 @@ export default function BootcampManagement() {
                   </div>
 
                   <div>
-                    <label className="block text-[10px] font-black uppercase tracking-wider text-gray-500 mb-1">
+                    <label className="block text-[10px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">
                       Explanation (Optional — shown after student submits)
                     </label>
                     <input
@@ -1349,7 +1376,7 @@ export default function BootcampManagement() {
                         updateQuestion(activeQuestionIdx, { explanation: e.target.value })
                       }
                       placeholder="Brief solution or explanation..."
-                      className="w-full px-3.5 py-2 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-xs text-gray-800 dark:text-white"
+                      className="w-full px-3.5 py-2 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-xs text-gray-800 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
                     />
                   </div>
                 </div>
@@ -1363,7 +1390,7 @@ export default function BootcampManagement() {
                   type="button"
                   disabled={activeQuestionIdx === 0}
                   onClick={() => setActiveQuestionIdx((p) => Math.max(0, p - 1))}
-                  className="px-3.5 py-2 rounded-xl border border-gray-200 dark:border-gray-700 text-xs font-bold disabled:opacity-40"
+                  className="px-3.5 py-2 rounded-xl bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 border border-gray-200 dark:border-gray-700 text-xs font-bold disabled:opacity-40"
                 >
                   Previous Q
                 </button>
@@ -1373,7 +1400,7 @@ export default function BootcampManagement() {
                   onClick={() =>
                     setActiveQuestionIdx((p) => Math.min(cbtQuestions.length - 1, p + 1))
                   }
-                  className="px-3.5 py-2 rounded-xl border border-gray-200 dark:border-gray-700 text-xs font-bold disabled:opacity-40"
+                  className="px-3.5 py-2 rounded-xl bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 border border-gray-200 dark:border-gray-700 text-xs font-bold disabled:opacity-40"
                 >
                   Next Q
                 </button>
@@ -1383,14 +1410,14 @@ export default function BootcampManagement() {
                 <button
                   type="button"
                   onClick={() => setEditorOpen(false)}
-                  className="px-4 py-2.5 rounded-xl text-xs font-bold text-gray-600 dark:text-gray-300"
+                  className="px-4 py-2.5 rounded-xl text-xs font-bold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingCbt}
-                  className="px-6 py-2.5 bg-[#09314F] hover:bg-[#124b78] text-white rounded-xl text-xs font-black uppercase tracking-wider disabled:opacity-60"
+                  className="px-6 py-2.5 bg-[#09314F] hover:bg-[#124b78] dark:bg-[#195382] dark:hover:bg-[#21669e] text-white rounded-xl text-xs font-black uppercase tracking-wider disabled:opacity-60"
                 >
                   {savingCbt ? "Saving..." : editingCbtId ? "Save Changes" : "Publish CBT"}
                 </button>
@@ -1414,7 +1441,7 @@ export default function BootcampManagement() {
               <button
                 type="button"
                 onClick={() => setResultsModalCbt(null)}
-                className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20"
+                className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white"
               >
                 <Icon icon="lucide:x" className="w-5 h-5" />
               </button>
@@ -1422,17 +1449,17 @@ export default function BootcampManagement() {
 
             <div className="p-5 overflow-y-auto flex-1">
               {resultsLoading ? (
-                <p className="text-center py-8 text-xs font-bold text-gray-400">
+                <p className="text-center py-8 text-xs font-bold text-gray-500 dark:text-gray-400">
                   Loading leaderboard...
                 </p>
               ) : resultsModalCbt.attempts.length === 0 ? (
-                <p className="text-center py-8 text-xs font-bold text-gray-400">
+                <p className="text-center py-8 text-xs font-bold text-gray-500 dark:text-gray-400">
                   No completed submissions yet for this CBT.
                 </p>
               ) : (
                 <table className="w-full text-left text-xs">
                   <thead>
-                    <tr className="text-gray-400 uppercase font-black text-[10px] border-b border-gray-100 dark:border-gray-800">
+                    <tr className="text-gray-500 dark:text-gray-400 uppercase font-black text-[10px] border-b border-gray-100 dark:border-gray-800">
                       <th className="py-2.5 pr-3">Rank</th>
                       <th className="py-2.5 pr-3">Name</th>
                       <th className="py-2.5 pr-3">Phone</th>
@@ -1443,15 +1470,19 @@ export default function BootcampManagement() {
                   <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
                     {resultsModalCbt.attempts.map((a) => (
                       <tr key={a.id}>
-                        <td className="py-3 pr-3 font-black">#{a.rank}</td>
+                        <td className="py-3 pr-3 font-black text-[#09314F] dark:text-[#BB9E7F]">
+                          #{a.rank}
+                        </td>
                         <td className="py-3 pr-3 font-bold text-gray-900 dark:text-white">
                           {a.full_name}
                         </td>
-                        <td className="py-3 pr-3 font-mono text-gray-500">{a.phone}</td>
-                        <td className="py-3 pr-3 text-center font-black text-emerald-600">
+                        <td className="py-3 pr-3 font-mono text-gray-500 dark:text-gray-400">
+                          {a.phone}
+                        </td>
+                        <td className="py-3 pr-3 text-center font-black text-emerald-600 dark:text-emerald-400">
                           {a.score} / {a.total_questions}
                         </td>
-                        <td className="py-3 text-right font-mono text-gray-500">
+                        <td className="py-3 text-right font-mono text-gray-500 dark:text-gray-400">
                           {formatDurationClock(a.time_taken_seconds)}
                         </td>
                       </tr>
