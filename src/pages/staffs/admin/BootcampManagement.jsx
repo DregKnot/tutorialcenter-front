@@ -9,8 +9,6 @@ import {
   TRACK_BADGE_STYLES,
   formatSubjectDisplayLabel,
   formatDayLabel,
-  flattenGroupSchedules,
-  buildMirroredScheduleCard,
   validateCbtQuestionsBeforeSave,
   getTodayLagosYMD,
   buildSingleDayWindowInputs,
@@ -113,8 +111,8 @@ export default function BootcampManagement() {
   const [joinsLoading, setJoinsLoading] = useState(false);
   const [joinsDateFilter, setJoinsDateFilter] = useState(() => getTodayLagosYMD());
 
-  const [classes, setClasses] = useState([]);
-  const [classesLoading, setClassesLoading] = useState(true);
+  const [availableSchedulesToMirror, setAvailableSchedulesToMirror] = useState([]);
+  const [availableLoading, setAvailableLoading] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
   const [showClassModal, setShowClassModal] = useState(false);
 
@@ -181,20 +179,23 @@ export default function BootcampManagement() {
     }
   }, [API_BASE_URL, authHeaders]);
 
-  // --- FETCH CLASSES ---
-  const fetchClasses = useCallback(async () => {
-    setClassesLoading(true);
+  // --- FETCH AVAILABLE MASTER CLASS SCHEDULES ON DEMAND (MODAL ONLY) ---
+  const fetchAvailableSchedules = useCallback(async () => {
+    setAvailableLoading(true);
     try {
-      const res = await axios.get(`${API_BASE_URL}/api/admin/classes/all`, {
+      const res = await axios.get(`${API_BASE_URL}/api/admin/bootcamp/available-schedules`, {
         headers: authHeaders,
       });
-      const list = res.data?.classes || res.data?.data || (Array.isArray(res.data) ? res.data : []);
-      setClasses(Array.isArray(list) ? list : []);
+      const list = Array.isArray(res.data?.data) ? res.data.data : [];
+      setAvailableSchedulesToMirror(list);
+      setSelectedClassScheduleId(list[0]?.class_schedule_id ? String(list[0].class_schedule_id) : "");
+      return list;
     } catch (err) {
-      console.error("Failed to fetch classes for Bootcamp:", err);
-      setClasses([]);
+      console.error("Failed to fetch available schedules for Bootcamp:", err);
+      setAvailableSchedulesToMirror([]);
+      return [];
     } finally {
-      setClassesLoading(false);
+      setAvailableLoading(false);
     }
   }, [API_BASE_URL, authHeaders]);
 
@@ -242,9 +243,8 @@ export default function BootcampManagement() {
 
   useEffect(() => {
     fetchBootcampSchedules();
-    fetchClasses();
     fetchCbts();
-  }, [fetchBootcampSchedules, fetchClasses, fetchCbts]);
+  }, [fetchBootcampSchedules, fetchCbts]);
 
   useEffect(() => {
     if (activeSectionTab === "participants") {
@@ -252,20 +252,24 @@ export default function BootcampManagement() {
     }
   }, [activeSectionTab, participantSearch, fetchParticipants]);
 
-  const liveGroupSchedules = useMemo(() => flattenGroupSchedules(classes), [classes]);
-
   const bootcampClassCards = useMemo(() => {
-    return bootcampSchedules.map((bookmark, idx) => ({
-      card: buildMirroredScheduleCard(bookmark, liveGroupSchedules),
+    return bootcampSchedules.map((card, idx) => ({
+      card: {
+        ...card,
+        class_title: card.class_title || card.label || "Master Class",
+        tutor_name: card.tutor_name || "Assigned Tutor",
+        schedule_text: card.schedule_text || formatDayLabel(card.day_of_week),
+        join_stats: card.join_stats || {
+          unique_students: 0,
+          total_clicks: 0,
+          rejoins: 0,
+          rejoining_students: 0,
+        },
+      },
       accent: TRACK_ACCENTS[idx % TRACK_ACCENTS.length],
       badgeBg: TRACK_BADGE_STYLES[idx % TRACK_BADGE_STYLES.length],
     }));
-  }, [bootcampSchedules, liveGroupSchedules]);
-
-  const availableSchedulesToMirror = useMemo(() => {
-    const mirroredIds = new Set(bootcampSchedules.map((b) => Number(b.class_schedule_id)));
-    return liveGroupSchedules.filter((ls) => !mirroredIds.has(Number(ls.class_schedule_id)));
-  }, [liveGroupSchedules, bootcampSchedules]);
+  }, [bootcampSchedules]);
 
   const mirroredSubjects = useMemo(() => {
     const map = new Map();
@@ -286,9 +290,9 @@ export default function BootcampManagement() {
   }, [allPlatformSubjects, mirroredSubjects]);
 
   const openAddScheduleModal = () => {
-    const firstAvailable = availableSchedulesToMirror[0]?.class_schedule_id || "";
-    setSelectedClassScheduleId(firstAvailable ? String(firstAvailable) : "");
+    setSelectedClassScheduleId("");
     setAddScheduleModalOpen(true);
+    fetchAvailableSchedules();
   };
 
   const handleMirrorSchedule = async (e) => {
@@ -818,13 +822,10 @@ export default function BootcampManagement() {
               )}
               <button
                 type="button"
-                onClick={() => {
-                  fetchBootcampSchedules();
-                  fetchClasses();
-                }}
+                onClick={() => fetchBootcampSchedules()}
                 className="px-3.5 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-xs font-bold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 flex items-center gap-1.5"
               >
-                <Icon icon="lucide:refresh-cw" className={`w-3.5 h-3.5 ${classesLoading || schedulesLoading ? "animate-spin" : ""}`} />
+                <Icon icon="lucide:refresh-cw" className={`w-3.5 h-3.5 ${schedulesLoading ? "animate-spin" : ""}`} />
                 Refresh Classes
               </button>
             </div>
@@ -894,33 +895,27 @@ export default function BootcampManagement() {
                     </div>
 
                     <div className="p-4 space-y-3">
-                      {classesLoading ? (
-                        <div className="h-20 rounded-xl bg-gray-100 dark:bg-gray-800 animate-pulse" />
-                      ) : (
-                        <>
-                          <div>
-                            <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
-                              Class Title
-                            </p>
-                            <p className="text-sm font-bold text-gray-900 dark:text-white truncate">
-                              {card.class_title}
-                            </p>
-                          </div>
+                      <div>
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                          Class Title
+                        </p>
+                        <p className="text-sm font-bold text-gray-900 dark:text-white truncate">
+                          {card.class_title}
+                        </p>
+                      </div>
 
-                          <div className="flex items-center gap-2 text-xs text-gray-700 dark:text-gray-200 bg-gray-50 dark:bg-gray-800/70 px-3 py-2 rounded-xl border border-gray-100 dark:border-gray-700">
-                            <Icon icon="lucide:user-check" className="w-4 h-4 text-[#09314F] dark:text-[#BB9E7F] shrink-0" />
-                            <div className="min-w-0">
-                              <span className="text-[10px] text-gray-400 block leading-none">Tutor</span>
-                              <span className="font-extrabold truncate block">{card.tutor_name}</span>
-                            </div>
-                          </div>
+                      <div className="flex items-center gap-2 text-xs text-gray-700 dark:text-gray-200 bg-gray-50 dark:bg-gray-800/70 px-3 py-2 rounded-xl border border-gray-100 dark:border-gray-700">
+                        <Icon icon="lucide:user-check" className="w-4 h-4 text-[#09314F] dark:text-[#BB9E7F] shrink-0" />
+                        <div className="min-w-0">
+                          <span className="text-[10px] text-gray-400 block leading-none">Tutor</span>
+                          <span className="font-extrabold truncate block">{card.tutor_name}</span>
+                        </div>
+                      </div>
 
-                          <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
-                            <Icon icon="lucide:clock" className="w-4 h-4 text-emerald-500 shrink-0" />
-                            <span className="font-semibold truncate">{card.schedule_text}</span>
-                          </div>
-                        </>
-                      )}
+                      <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+                        <Icon icon="lucide:clock" className="w-4 h-4 text-emerald-500 shrink-0" />
+                        <span className="font-semibold truncate">{card.schedule_text}</span>
+                      </div>
                     </div>
                   </div>
 
@@ -1890,7 +1885,11 @@ export default function BootcampManagement() {
             </div>
 
             <div className="p-6 space-y-4">
-              {availableSchedulesToMirror.length === 0 ? (
+              {availableLoading ? (
+                <div className="py-6 text-center text-xs font-bold text-gray-500">
+                  Loading available Master Class schedules...
+                </div>
+              ) : availableSchedulesToMirror.length === 0 ? (
                 <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs font-semibold text-amber-800 dark:text-amber-200 space-y-3">
                   <p>
                     All active group Master Class schedules are already mirrored in Bootcamp (or none exist yet).
@@ -1938,7 +1937,7 @@ export default function BootcampManagement() {
                 >
                   Cancel
                 </button>
-                {availableSchedulesToMirror.length > 0 && (
+                {!availableLoading && availableSchedulesToMirror.length > 0 && (
                   <button
                     type="submit"
                     disabled={addingSchedule}
@@ -2089,8 +2088,9 @@ export default function BootcampManagement() {
           onClose={() => setShowClassModal(false)}
           onSuccess={() => {
             setShowClassModal(false);
-            fetchClasses();
-            showToast("success", "Class schedule updated!");
+            fetchBootcampSchedules();
+            fetchAvailableSchedules();
+            showToast("success", "Class schedule created! You can now add it to Bootcamp.");
           }}
         />
       )}
