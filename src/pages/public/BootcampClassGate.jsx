@@ -5,8 +5,6 @@ import { Icon } from "@iconify/react";
 import logo from "../../assets/images/tutorial_logo.webp";
 import { formatDayLabel } from "../../utils/bootcampUtils.js";
 
-const CBT_CREDENTIALS_KEY = "bootcamp_cbt_credentials";
-const CLASS_GUEST_KEY = "bootcamp_class_guest_v1";
 const VISITOR_ID_KEY = "bootcamp_class_visitor_id";
 
 function getOrCreateVisitorId() {
@@ -33,9 +31,6 @@ export default function BootcampClassGate() {
   const [errorMsg, setErrorMsg] = useState("");
   const [classMeta, setClassMeta] = useState(null);
 
-  const [fullName, setFullName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [editingIdentity, setEditingIdentity] = useState(true);
   const [joining, setJoining] = useState(false);
   const [joinResult, setJoinResult] = useState(null);
   const [visitorId] = useState(() => getOrCreateVisitorId());
@@ -49,23 +44,6 @@ export default function BootcampClassGate() {
     return () => {
       document.head.removeChild(meta);
     };
-  }, []);
-
-  // Pre-fill saved identity from previous class check-ins or CBT registration
-  useEffect(() => {
-    try {
-      const savedGuest = JSON.parse(localStorage.getItem(CLASS_GUEST_KEY) || "null");
-      const savedCbt = JSON.parse(localStorage.getItem(CBT_CREDENTIALS_KEY) || "null");
-      const nameVal = savedGuest?.full_name || savedCbt?.full_name || "";
-      const phoneVal = savedGuest?.phone || savedCbt?.phone || "";
-      if (phoneVal) {
-        setFullName(nameVal);
-        setPhone(phoneVal);
-        setEditingIdentity(false);
-      }
-    } catch {
-      // Ignore storage errors
-    }
   }, []);
 
   const fetchClassMeta = useCallback(async () => {
@@ -91,42 +69,21 @@ export default function BootcampClassGate() {
     fetchClassMeta();
   }, [fetchClassMeta]);
 
-  const handleJoinClass = async (e) => {
-    e.preventDefault();
-    const cleanedPhone = phone.trim();
-    const cleanedName = fullName.trim();
-
-    if (!cleanedName || cleanedPhone.length < 7) {
-      setErrorMsg("Please enter your full name and WhatsApp phone number so we can log your attendance accurately.");
-      setEditingIdentity(true);
-      return;
-    }
-
+  const handleJoinClass = async () => {
     setJoining(true);
     setErrorMsg("");
     try {
       const res = await axios.post(
         `${API_BASE_URL}/api/public/bootcamp/class/${token}/join`,
         {
-          full_name: cleanedName,
-          phone: cleanedPhone,
           visitor_id: visitorId,
         },
         { headers: { Accept: "application/json" } }
       );
 
-      try {
-        localStorage.setItem(
-          CLASS_GUEST_KEY,
-          JSON.stringify({ full_name: cleanedName, phone: cleanedPhone })
-        );
-      } catch {
-        // Ignore storage errors
-      }
-
       const data = res.data?.data;
       setJoinResult({
-        message: res.data?.message || "Attendance recorded! Opening live class...",
+        message: res.data?.message || "Connecting you to live class...",
         join_url: data?.join_url || "",
         is_rejoin: Boolean(data?.is_rejoin),
         click_count: data?.click_count || 1,
@@ -135,14 +92,13 @@ export default function BootcampClassGate() {
       if (data?.join_stats) {
         setClassMeta((prev) => (prev ? { ...prev, join_stats: data.join_stats } : prev));
       }
-      setEditingIdentity(false);
 
       if (data?.join_url && typeof window !== "undefined" && !/jsdom/i.test(navigator.userAgent || "")) {
         window.open(data.join_url, "_blank", "noopener,noreferrer");
       }
     } catch (err) {
       setErrorMsg(
-        err.response?.data?.message || "Could not record class entry right now. Please try again."
+        err.response?.data?.message || "Could not open the live class right now. Please try again."
       );
     } finally {
       setJoining(false);
@@ -284,77 +240,16 @@ export default function BootcampClassGate() {
                 </div>
               )}
 
-              {/* Check-in Form */}
-              <form onSubmit={handleJoinClass} className="space-y-4">
-                {!editingIdentity && phone ? (
-                  <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900">
-                    <div className="min-w-0">
-                      <span className="text-[10px] font-black uppercase tracking-wider text-blue-600 dark:text-blue-400 block">
-                        Joining As
-                      </span>
-                      <p className="text-sm font-black text-[#09314F] dark:text-white truncate">
-                        {fullName || "Bootcamp Student"} ({phone})
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setEditingIdentity(true)}
-                      className="text-xs font-black text-[#09314F] dark:text-[#BB9E7F] underline shrink-0"
-                    >
-                      Change
-                    </button>
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    <div>
-                      <label
-                        htmlFor="bootcamp-class-name"
-                        className="block text-[10px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1"
-                      >
-                        Full Name
-                      </label>
-                      <input
-                        id="bootcamp-class-name"
-                        type="text"
-                        required
-                        value={fullName}
-                        onChange={(e) => setFullName(e.target.value)}
-                        placeholder="e.g. Chidinma Okafor"
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-sm font-bold text-gray-900 dark:text-white"
-                      />
-                    </div>
-                    <div>
-                      <label
-                        htmlFor="bootcamp-class-phone"
-                        className="block text-[10px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1"
-                      >
-                        WhatsApp Phone Number
-                      </label>
-                      <input
-                        id="bootcamp-class-phone"
-                        type="tel"
-                        required
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        placeholder="e.g. 08031234567"
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-sm font-bold text-gray-900 dark:text-white"
-                      />
-                      <p className="text-[11px] text-gray-400 mt-1">
-                        Used to recognize you cleanly if your network drops and you rejoin class.
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                <button
-                  type="submit"
-                  disabled={joining || !classMeta.has_join_link}
-                  className="w-full py-3.5 px-5 rounded-2xl bg-[#09314F] hover:bg-[#124b78] dark:bg-[#195382] dark:hover:bg-[#21669e] text-white text-sm font-black uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg disabled:opacity-50"
-                >
-                  <Icon icon={joining ? "lucide:loader-2" : "lucide:video"} className={`w-4 h-4 ${joining ? "animate-spin" : ""}`} />
-                  {joining ? "Connecting..." : joinResult ? "Rejoin Live Class" : "Join Live Class Now"}
-                </button>
-              </form>
+              {/* Zero-Input Join Action */}
+              <button
+                type="button"
+                onClick={handleJoinClass}
+                disabled={joining || !classMeta.has_join_link}
+                className="w-full py-3.5 px-5 rounded-2xl bg-[#09314F] hover:bg-[#124b78] dark:bg-[#195382] dark:hover:bg-[#21669e] text-white text-sm font-black uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg disabled:opacity-50"
+              >
+                <Icon icon={joining ? "lucide:loader-2" : "lucide:video"} className={`w-4 h-4 ${joining ? "animate-spin" : ""}`} />
+                {joining ? "Connecting..." : joinResult ? "Rejoin Live Class" : "Join Live Class Now"}
+              </button>
             </>
           )}
         </div>

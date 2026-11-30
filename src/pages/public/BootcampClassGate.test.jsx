@@ -53,20 +53,15 @@ describe("BootcampClassGate public gateway", () => {
     });
   });
 
-  test("renders schedule card, submits first join, and recognizes subsequent rejoins", async () => {
+  test("renders schedule card, joins with zero inputs using visitor_id, and recognizes subsequent rejoins", async () => {
     render(<BootcampClassGate />);
 
     expect(await screen.findByText("JAMB Use of English")).toBeInTheDocument();
     expect(screen.getByText("Blessing Adeyemi")).toBeInTheDocument();
     expect(screen.getByText(/5 students joined today/i)).toBeInTheDocument();
     expect(screen.getByText(/\+2 rejoins/i)).toBeInTheDocument();
-
-    fireEvent.change(screen.getByLabelText(/Full Name/i), {
-      target: { value: "Adaobi Nwosu" },
-    });
-    fireEvent.change(screen.getByLabelText(/WhatsApp Phone Number/i), {
-      target: { value: "08030009999" },
-    });
+    expect(screen.queryByLabelText(/Full Name/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/WhatsApp Phone Number/i)).not.toBeInTheDocument();
 
     axios.post.mockResolvedValueOnce({
       data: {
@@ -85,6 +80,11 @@ describe("BootcampClassGate public gateway", () => {
     fireEvent.click(screen.getByRole("button", { name: /Join Live Class Now/i }));
 
     expect(await screen.findByText(/First check-in logged for today's class/i)).toBeInTheDocument();
+    expect(axios.post).toHaveBeenCalledWith(
+      expect.stringContaining("/api/public/bootcamp/class/cls-tok-eng-1/join"),
+      expect.objectContaining({ visitor_id: expect.any(String) }),
+      expect.any(Object)
+    );
     expect(screen.getByRole("link", { name: /Open Zoom \/ Google Meet Room/i })).toHaveAttribute(
       "href",
       "https://zoom.us/j/jamb-eng"
