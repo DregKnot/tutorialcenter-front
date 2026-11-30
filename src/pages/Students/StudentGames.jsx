@@ -43,7 +43,7 @@ export default function StudentGames() {
             autoAnimate
             particleVariance={1}
             rotationSpeed={0}
-            depthFactor={1}no,
+            depthFactor={1}
             pulseSpeed={3}
             particleShape="capsule"
             fieldStrength={15}
