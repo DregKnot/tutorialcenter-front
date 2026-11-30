@@ -227,6 +227,95 @@ export const getBootcampCardSummary = (cls, subjectOrTrack) => {
   };
 };
 
+export const extractScheduleJoinLink = (cls, sched) => {
+  if (sched && Array.isArray(sched.sessions)) {
+    const activeSess = sched.sessions.find(
+      (s) => s.status !== "cancelled" && (s.zoom_join_url || s.class_link)
+    );
+    if (activeSess) return activeSess.zoom_join_url || activeSess.class_link;
+  }
+  return extractClassJoinLink(cls);
+};
+
+/**
+ * Flattens all active non-private Master Class schedules from /api/admin/classes/all
+ * into selectable mirror items for Bootcamp.
+ */
+export const flattenGroupSchedules = (classes) => {
+  const list = Array.isArray(classes) ? classes : [];
+  const flattened = [];
+
+  for (const cls of list) {
+    if (!isGroupMasterClass(cls)) continue;
+    const schedules = Array.isArray(cls.schedules) ? cls.schedules : [];
+    const subjectObj = cls.subject || null;
+    const courseTitle = subjectObj?.courses?.[0]?.title || cls.course?.title || "";
+    const subjectLabel = subjectObj
+      ? formatSubjectDisplayLabel(subjectObj)
+      : cls.title || "Master Class";
+
+    for (const sched of schedules) {
+      if (!sched?.id) continue;
+      const dayLabel = formatDayLabel(sched.day_of_week);
+      const start = formatScheduleTime(sched.start_time);
+      const end = sched.end_time ? formatScheduleTime(sched.end_time) : "";
+      const scheduleText = `${dayLabel}${start ? ` • ${start}` : ""}${end ? ` - ${end}` : ""}`.trim();
+
+      flattened.push({
+        class_schedule_id: Number(sched.id),
+        class_id: Number(cls.id),
+        subject_id: cls.subject_id ?? subjectObj?.id ?? null,
+        subject_name: subjectObj?.name || "",
+        exam_tag: courseTitle ? String(courseTitle).toUpperCase() : "MASTERCLASS",
+        label: subjectLabel,
+        class_title: cls.title || subjectLabel,
+        tutor_name: getLeadTutorName(cls, "Unassigned Tutor"),
+        day_of_week: sched.day_of_week || "",
+        schedule_text: scheduleText,
+        join_link: extractScheduleJoinLink(cls, sched),
+        raw_class: cls,
+        raw_schedule: sched,
+      });
+    }
+  }
+
+  return flattened;
+};
+
+/**
+ * Merges a backend bootcamp_schedules bookmark with live /api/admin/classes/all data.
+ */
+export const buildMirroredScheduleCard = (bookmark, liveSchedules) => {
+  const live = (Array.isArray(liveSchedules) ? liveSchedules : []).find(
+    (s) => Number(s.class_schedule_id) === Number(bookmark?.class_schedule_id)
+  );
+  const start = bookmark?.start_time ? formatScheduleTime(bookmark.start_time) : "";
+  const end = bookmark?.end_time ? formatScheduleTime(bookmark.end_time) : "";
+  const fallbackSchedText = `${formatDayLabel(bookmark?.day_of_week)}${start ? ` • ${start}` : ""}${
+    end ? ` - ${end}` : ""
+  }`.trim();
+
+  return {
+    id: bookmark.id,
+    class_schedule_id: bookmark.class_schedule_id,
+    join_token: bookmark.join_token,
+    join_stats: bookmark.join_stats || {
+      unique_students: 0,
+      total_clicks: 0,
+      rejoins: 0,
+      rejoining_students: 0,
+    },
+    subject_id: live?.subject_id ?? bookmark.subject_id ?? null,
+    label: live?.label || bookmark.label || "Mirrored Schedule",
+    exam_tag: live?.exam_tag || bookmark.exam_tag || "MASTERCLASS",
+    class_title: live?.class_title || bookmark.class_title || bookmark.label || "Master Class",
+    tutor_name: live?.tutor_name || "Assigned Tutor",
+    day_of_week: live?.day_of_week || bookmark.day_of_week || "",
+    schedule_text: live?.schedule_text || fallbackSchedText,
+    join_link: live?.join_link || "",
+  };
+};
+
 /**
  * Validates populated questions client-side so empty option slots can't leave an invalid correct_option key.
  */

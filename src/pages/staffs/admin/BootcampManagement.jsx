@@ -7,11 +7,10 @@ import { isReadOnlyStaff } from "../../../utils/roleUtils.js";
 import {
   TRACK_ACCENTS,
   TRACK_BADGE_STYLES,
-  DAY_OF_WEEK_OPTIONS,
   formatSubjectDisplayLabel,
   formatDayLabel,
-  matchClassForSubject,
-  getBootcampCardSummary,
+  flattenGroupSchedules,
+  buildMirroredScheduleCard,
   validateCbtQuestionsBeforeSave,
   getTodayLagosYMD,
   buildSingleDayWindowInputs,
@@ -100,18 +99,14 @@ export default function BootcampManagement() {
     setTimeout(() => setToast(null), 3500);
   }, []);
 
-  // --- DYNAMIC BOOTCAMP SUBJECTS & LIVE CLASSES STATE ---
-  const [bootcampSubjects, setBootcampSubjects] = useState([]);
-  const [subjectsLoading, setSubjectsLoading] = useState(true);
+  // --- MIRRORED MASTER CLASS SCHEDULES STATE ---
+  const [bootcampSchedules, setBootcampSchedules] = useState([]);
+  const [schedulesLoading, setSchedulesLoading] = useState(true);
   const [apiLoadError, setApiLoadError] = useState("");
   const [allPlatformSubjects, setAllPlatformSubjects] = useState([]);
-  const [addSubjectModalOpen, setAddSubjectModalOpen] = useState(false);
-  const [addingSubject, setAddingSubject] = useState(false);
-  const [newSubjectForm, setNewSubjectForm] = useState({
-    subject_id: "",
-    day_of_week: "",
-    custom_label: "",
-  });
+  const [addScheduleModalOpen, setAddScheduleModalOpen] = useState(false);
+  const [addingSchedule, setAddingSchedule] = useState(false);
+  const [selectedClassScheduleId, setSelectedClassScheduleId] = useState("");
 
   // --- CLASS LINK JOIN ANALYTICS MODAL ---
   const [joinsModal, setJoinsModal] = useState(null);
@@ -160,29 +155,29 @@ export default function BootcampManagement() {
   const [participantSearch, setParticipantSearch] = useState("");
   const [resetPinResult, setResetPinResult] = useState(null);
 
-  // --- FETCH BOOTCAMP SUBJECTS & PLATFORM SUBJECTS ---
-  const fetchBootcampSubjects = useCallback(async () => {
-    setSubjectsLoading(true);
+  // --- FETCH MIRRORED BOOTCAMP SCHEDULES & PLATFORM SUBJECTS ---
+  const fetchBootcampSchedules = useCallback(async () => {
+    setSchedulesLoading(true);
     try {
       const [bcRes, allSubRes] = await Promise.all([
-        axios.get(`${API_BASE_URL}/api/admin/bootcamp/subjects`, { headers: authHeaders }),
+        axios.get(`${API_BASE_URL}/api/admin/bootcamp/schedules`, { headers: authHeaders }),
         axios.get(`${API_BASE_URL}/api/subjects`, { headers: { Accept: "application/json" } }),
       ]);
-      setBootcampSubjects(Array.isArray(bcRes.data?.data) ? bcRes.data.data : []);
+      setBootcampSchedules(Array.isArray(bcRes.data?.data) ? bcRes.data.data : []);
       const subList = allSubRes.data?.subjects || allSubRes.data?.data || [];
       setAllPlatformSubjects(Array.isArray(subList) ? subList : []);
       setApiLoadError("");
     } catch (err) {
-      console.error("Failed to fetch Bootcamp subjects:", err);
+      console.error("Failed to fetch Bootcamp schedules:", err);
       const status = err.response?.status;
       setApiLoadError(
         status === 404
           ? `Bootcamp API returned 404 at ${API_BASE_URL}. Pull tutorialcenter-back-live, run php artisan migrate --force && php artisan route:clear, or point REACT_APP_API_URL to the live Bootcamp backend.`
-          : err.response?.data?.message || "Failed to load Bootcamp subjects."
+          : err.response?.data?.message || "Failed to load Bootcamp schedules."
       );
-      setBootcampSubjects([]);
+      setBootcampSchedules([]);
     } finally {
-      setSubjectsLoading(false);
+      setSchedulesLoading(false);
     }
   }, [API_BASE_URL, authHeaders]);
 
@@ -246,10 +241,10 @@ export default function BootcampManagement() {
   );
 
   useEffect(() => {
-    fetchBootcampSubjects();
+    fetchBootcampSchedules();
     fetchClasses();
     fetchCbts();
-  }, [fetchBootcampSubjects, fetchClasses, fetchCbts]);
+  }, [fetchBootcampSchedules, fetchClasses, fetchCbts]);
 
   useEffect(() => {
     if (activeSectionTab === "participants") {
@@ -257,79 +252,84 @@ export default function BootcampManagement() {
     }
   }, [activeSectionTab, participantSearch, fetchParticipants]);
 
+  const liveGroupSchedules = useMemo(() => flattenGroupSchedules(classes), [classes]);
+
   const bootcampClassCards = useMemo(() => {
-    return bootcampSubjects.map((bcSub, idx) => {
-      const matched = matchClassForSubject(classes, bcSub);
-      return {
-        bcSub,
-        accent: TRACK_ACCENTS[idx % TRACK_ACCENTS.length],
-        badgeBg: TRACK_BADGE_STYLES[idx % TRACK_BADGE_STYLES.length],
-        summary: getBootcampCardSummary(matched, bcSub),
-      };
-    });
-  }, [bootcampSubjects, classes]);
+    return bootcampSchedules.map((bookmark, idx) => ({
+      card: buildMirroredScheduleCard(bookmark, liveGroupSchedules),
+      accent: TRACK_ACCENTS[idx % TRACK_ACCENTS.length],
+      badgeBg: TRACK_BADGE_STYLES[idx % TRACK_BADGE_STYLES.length],
+    }));
+  }, [bootcampSchedules, liveGroupSchedules]);
 
-  const availableSubjectsToAdd = useMemo(() => {
-    const existingIds = new Set(bootcampSubjects.map((b) => Number(b.subject_id)));
-    return allPlatformSubjects.filter((s) => !existingIds.has(Number(s.id)));
-  }, [allPlatformSubjects, bootcampSubjects]);
+  const availableSchedulesToMirror = useMemo(() => {
+    const mirroredIds = new Set(bootcampSchedules.map((b) => Number(b.class_schedule_id)));
+    return liveGroupSchedules.filter((ls) => !mirroredIds.has(Number(ls.class_schedule_id)));
+  }, [liveGroupSchedules, bootcampSchedules]);
 
-  const openAddSubjectModal = () => {
-    const firstAvailable = availableSubjectsToAdd[0]?.id || "";
-    setNewSubjectForm({
-      subject_id: firstAvailable ? String(firstAvailable) : "",
-      day_of_week: "",
-      custom_label: "",
+  const mirroredSubjects = useMemo(() => {
+    const map = new Map();
+    bootcampClassCards.forEach(({ card }) => {
+      if (card.subject_id && !map.has(String(card.subject_id))) {
+        map.set(String(card.subject_id), {
+          subject_id: card.subject_id,
+          label: card.label,
+        });
+      }
     });
-    setAddSubjectModalOpen(true);
+    return Array.from(map.values());
+  }, [bootcampClassCards]);
+
+  const otherPlatformSubjects = useMemo(() => {
+    const mirroredSubIds = new Set(mirroredSubjects.map((s) => Number(s.subject_id)));
+    return allPlatformSubjects.filter((s) => !mirroredSubIds.has(Number(s.id)));
+  }, [allPlatformSubjects, mirroredSubjects]);
+
+  const openAddScheduleModal = () => {
+    const firstAvailable = availableSchedulesToMirror[0]?.class_schedule_id || "";
+    setSelectedClassScheduleId(firstAvailable ? String(firstAvailable) : "");
+    setAddScheduleModalOpen(true);
   };
 
-  const handleAddBootcampSubject = async (e) => {
+  const handleMirrorSchedule = async (e) => {
     e.preventDefault();
-    if (!newSubjectForm.subject_id) {
-      showToast("error", "Please select a subject to add.");
+    if (!selectedClassScheduleId) {
+      showToast("error", "Please select a Master Class schedule to mirror.");
       return;
     }
-    setAddingSubject(true);
+    setAddingSchedule(true);
     try {
       await axios.post(
-        `${API_BASE_URL}/api/admin/bootcamp/subjects`,
-        {
-          subject_id: Number(newSubjectForm.subject_id),
-          day_of_week: newSubjectForm.day_of_week || null,
-          custom_label: newSubjectForm.custom_label.trim() || null,
-        },
+        `${API_BASE_URL}/api/admin/bootcamp/schedules`,
+        { class_schedule_id: Number(selectedClassScheduleId) },
         { headers: authHeaders }
       );
-      showToast("success", "Subject added to Bootcamp!");
-      setAddSubjectModalOpen(false);
-      fetchBootcampSubjects();
+      showToast("success", "Class schedule added to Bootcamp!");
+      setAddScheduleModalOpen(false);
+      fetchBootcampSchedules();
     } catch (err) {
-      showToast("error", err.response?.data?.message || "Failed to add Bootcamp subject.");
+      showToast("error", err.response?.data?.message || "Failed to add schedule to Bootcamp.");
     } finally {
-      setAddingSubject(false);
+      setAddingSchedule(false);
     }
   };
 
-  const handleRemoveBootcampSubject = async (bcSub) => {
+  const handleRemoveBootcampSchedule = async (card) => {
     if (
       !window.confirm(
-        `Remove "${bcSub.label}" from Bootcamp? Existing Master Classes and past CBT records will not be deleted.`
+        `Remove "${card.label} (${formatDayLabel(card.day_of_week)})" from Bootcamp? The Master Class schedule and past CBT scores will not be deleted.`
       )
     ) {
       return;
     }
     try {
-      await axios.delete(`${API_BASE_URL}/api/admin/bootcamp/subjects/${bcSub.id}`, {
+      await axios.delete(`${API_BASE_URL}/api/admin/bootcamp/schedules/${card.id}`, {
         headers: authHeaders,
       });
-      showToast("success", `"${bcSub.label}" removed from Bootcamp.`);
-      if (String(activeSubjectFilter) === String(bcSub.subject_id)) {
-        setActiveSubjectFilter("all");
-      }
-      fetchBootcampSubjects();
+      showToast("success", `"${card.label}" removed from Bootcamp.`);
+      fetchBootcampSchedules();
     } catch (err) {
-      showToast("error", err.response?.data?.message || "Failed to remove Bootcamp subject.");
+      showToast("error", err.response?.data?.message || "Failed to remove Bootcamp schedule.");
     }
   };
 
@@ -351,13 +351,13 @@ export default function BootcampManagement() {
     return `${origin}/bootcamp/class/${joinToken}`;
   };
 
-  const handleOpenClassJoins = async (bcSub, dateOverride = null) => {
+  const handleOpenClassJoins = async (card, dateOverride = null) => {
     const targetDate = dateOverride || joinsDateFilter || getTodayLagosYMD();
     setJoinsDateFilter(targetDate);
     setJoinsLoading(true);
     setJoinsModal({
-      subject: bcSub,
-      summary: bcSub.join_stats || {
+      schedule: card,
+      summary: card.join_stats || {
         date: targetDate,
         unique_students: 0,
         total_clicks: 0,
@@ -367,12 +367,12 @@ export default function BootcampManagement() {
       joins: [],
     });
     try {
-      const res = await axios.get(`${API_BASE_URL}/api/admin/bootcamp/subjects/${bcSub.id}/joins`, {
+      const res = await axios.get(`${API_BASE_URL}/api/admin/bootcamp/schedules/${card.id}/joins`, {
         headers: authHeaders,
         params: { date: targetDate },
       });
       setJoinsModal({
-        subject: bcSub,
+        schedule: card,
         summary: res.data?.data?.summary || {
           date: targetDate,
           unique_students: 0,
@@ -389,22 +389,22 @@ export default function BootcampManagement() {
     }
   };
 
-  const handleRegenerateClassToken = async (bcSub) => {
+  const handleRegenerateClassToken = async (card) => {
     if (
       !window.confirm(
-        `Refresh the tracked class link for "${bcSub.label}"? Previous class links will stop working, while join counts stay safe.`
+        `Refresh the tracked class link for "${card.label}"? Previous class links will stop working, while join counts stay safe.`
       )
     ) {
       return;
     }
     try {
       await axios.post(
-        `${API_BASE_URL}/api/admin/bootcamp/subjects/${bcSub.id}/regenerate-token`,
+        `${API_BASE_URL}/api/admin/bootcamp/schedules/${card.id}/regenerate-token`,
         {},
         { headers: authHeaders }
       );
-      showToast("success", `New tracked class link generated for ${bcSub.label}.`);
-      fetchBootcampSubjects();
+      showToast("success", `New tracked class link generated for ${card.label}.`);
+      fetchBootcampSchedules();
     } catch (err) {
       showToast("error", err.response?.data?.message || "Could not refresh class link.");
     }
@@ -413,8 +413,8 @@ export default function BootcampManagement() {
   // --- CBT EDITOR HANDLERS ---
   const openCreateCbt = (defaultSubjectId = null) => {
     const fallbackSub =
-      bootcampSubjects.find((s) => Number(s.subject_id) === Number(defaultSubjectId)) ||
-      bootcampSubjects[0] ||
+      mirroredSubjects.find((s) => Number(s.subject_id) === Number(defaultSubjectId)) ||
+      mirroredSubjects[0] ||
       allPlatformSubjects[0];
     const resolvedSubjectId = defaultSubjectId || fallbackSub?.subject_id || fallbackSub?.id || "";
     const resolvedLabel =
@@ -684,7 +684,7 @@ export default function BootcampManagement() {
 
   const filterSubjects = useMemo(() => {
     const map = new Map();
-    bootcampSubjects.forEach((b, idx) => {
+    mirroredSubjects.forEach((b, idx) => {
       map.set(String(b.subject_id), {
         subject_id: b.subject_id,
         label: b.label,
@@ -701,7 +701,7 @@ export default function BootcampManagement() {
       }
     });
     return Array.from(map.values());
-  }, [bootcampSubjects, cbts]);
+  }, [mirroredSubjects, cbts]);
 
   const activeQuestion = cbtQuestions[activeQuestionIdx] || cbtQuestions[0];
   const populatedCount = useMemo(
@@ -749,11 +749,11 @@ export default function BootcampManagement() {
             <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
-                onClick={openAddSubjectModal}
+                onClick={openAddScheduleModal}
                 className="px-4 py-3 bg-white/10 hover:bg-white/20 border border-white/20 text-white rounded-2xl text-xs font-extrabold uppercase tracking-wider flex items-center gap-2 transition-all"
               >
-                <Icon icon="lucide:book-plus" className="w-4 h-4 text-[#BB9E7F]" />
-                Add Subject
+                <Icon icon="lucide:calendar-check" className="w-4 h-4 text-[#BB9E7F]" />
+                Add Schedule
               </button>
               <button
                 type="button"
@@ -761,7 +761,7 @@ export default function BootcampManagement() {
                 className="px-4 py-3 bg-white/10 hover:bg-white/20 border border-white/20 text-white rounded-2xl text-xs font-extrabold uppercase tracking-wider flex items-center gap-2 transition-all"
               >
                 <Icon icon="lucide:calendar-plus" className="w-4 h-4 text-[#BB9E7F]" />
-                Schedule Class
+                Schedule New Class
               </button>
               <button
                 type="button"
@@ -792,16 +792,16 @@ export default function BootcampManagement() {
           </div>
         )}
 
-        {/* ── TOP SECTION: DYNAMIC BOOTCAMP SUBJECTS & LIVE CLASS CARDS ─────── */}
+        {/* ── TOP SECTION: MIRRORED MASTER CLASS SCHEDULES ──────────────────── */}
         <section className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <h2 className="text-lg font-black text-[#09314F] dark:text-white flex items-center gap-2">
                 <Icon icon="lucide:video" className="w-5 h-5 text-[#E83831]" />
-                Bootcamp Subjects & Live Classes ({bootcampClassCards.length})
+                Bootcamp Live Class Schedules ({bootcampClassCards.length})
               </h2>
               <p className="text-xs text-gray-500 dark:text-gray-400">
-                Linked to active group Master Classes. Copy Class Link shares a tracked student gate that counts unique joiners vs rejoins.
+                Mirrors live schedules from Master Classes directly. Copy Class Link shares a tracked gateway counting unique joiners vs rejoins.
               </p>
             </div>
 
@@ -809,28 +809,28 @@ export default function BootcampManagement() {
               {!isReadOnly && (
                 <button
                   type="button"
-                  onClick={openAddSubjectModal}
+                  onClick={openAddScheduleModal}
                   className="px-3.5 py-2 bg-[#09314F] dark:bg-[#195382] hover:bg-[#124b78] dark:hover:bg-[#21669e] text-white rounded-xl text-xs font-bold flex items-center gap-1.5"
                 >
                   <Icon icon="lucide:plus" className="w-3.5 h-3.5" />
-                  Add Subject
+                  Mirror Schedule
                 </button>
               )}
               <button
                 type="button"
                 onClick={() => {
-                  fetchBootcampSubjects();
+                  fetchBootcampSchedules();
                   fetchClasses();
                 }}
                 className="px-3.5 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-xs font-bold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 flex items-center gap-1.5"
               >
-                <Icon icon="lucide:refresh-cw" className={`w-3.5 h-3.5 ${classesLoading || subjectsLoading ? "animate-spin" : ""}`} />
+                <Icon icon="lucide:refresh-cw" className={`w-3.5 h-3.5 ${classesLoading || schedulesLoading ? "animate-spin" : ""}`} />
                 Refresh Classes
               </button>
             </div>
           </div>
 
-          {subjectsLoading ? (
+          {schedulesLoading ? (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
               {[1, 2, 3, 4].map((i) => (
                 <div
@@ -841,51 +841,51 @@ export default function BootcampManagement() {
             </div>
           ) : bootcampClassCards.length === 0 ? (
             <div className="bg-white dark:bg-gray-900 rounded-3xl border-2 border-dashed border-gray-200 dark:border-gray-800 p-10 text-center">
-              <Icon icon="lucide:book-open" className="w-10 h-10 text-gray-300 dark:text-gray-600 mx-auto mb-2.5" />
+              <Icon icon="lucide:calendar-clock" className="w-10 h-10 text-gray-300 dark:text-gray-600 mx-auto mb-2.5" />
               <h3 className="text-sm font-black text-gray-800 dark:text-white">
-                No Bootcamp Subjects Added Yet
+                No Master Class Schedules Mirrored Yet
               </h3>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 max-w-md mx-auto">
-                Add any subject from your platform curriculum to link its live class join link and organize Bootcamp CBTs.
+                Pick any already-scheduled group Master Class to mirror its tutor, schedule, and live join link directly into Bootcamp.
               </p>
               {!isReadOnly && (
                 <button
                   type="button"
-                  onClick={openAddSubjectModal}
+                  onClick={openAddScheduleModal}
                   className="mt-4 px-5 py-2.5 bg-[#09314F] dark:bg-[#195382] text-white rounded-xl text-xs font-black uppercase tracking-wider"
                 >
-                  Add First Bootcamp Subject
+                  Mirror First Schedule
                 </button>
               )}
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-              {bootcampClassCards.map(({ bcSub, accent, summary }) => (
+              {bootcampClassCards.map(({ card, accent }) => (
                 <div
-                  key={bcSub.id}
+                  key={card.id}
                   className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden flex flex-col justify-between"
                 >
                   <div>
                     <div className={`bg-gradient-to-r ${accent} p-4 text-white flex items-start justify-between gap-2`}>
                       <div className="min-w-0">
                         <span className="text-[10px] font-black uppercase tracking-widest text-white/80 block">
-                          {formatDayLabel(bcSub.day_of_week)}
+                          {formatDayLabel(card.day_of_week)}
                         </span>
-                        <h3 className="text-base font-black leading-tight mt-0.5 truncate" title={bcSub.label}>
-                          {bcSub.label}
+                        <h3 className="text-base font-black leading-tight mt-0.5 truncate" title={card.label}>
+                          {card.label}
                         </h3>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
                         <span className="px-2 py-1 rounded-lg bg-white/15 text-[10px] font-black uppercase">
-                          {bcSub.exam_tag}
+                          {card.exam_tag}
                         </span>
                         {!isReadOnly && (
                           <button
                             type="button"
-                            onClick={() => handleRemoveBootcampSubject(bcSub)}
+                            onClick={() => handleRemoveBootcampSchedule(card)}
                             className="p-1.5 rounded-lg bg-black/20 hover:bg-rose-600 text-white/85 hover:text-white transition-colors"
-                            title={`Remove ${bcSub.label} from Bootcamp`}
-                            aria-label={`Remove ${bcSub.label}`}
+                            title={`Remove ${card.label} from Bootcamp`}
+                            aria-label={`Remove ${card.label}`}
                           >
                             <Icon icon="lucide:trash-2" className="w-3.5 h-3.5" />
                           </button>
@@ -896,14 +896,14 @@ export default function BootcampManagement() {
                     <div className="p-4 space-y-3">
                       {classesLoading ? (
                         <div className="h-20 rounded-xl bg-gray-100 dark:bg-gray-800 animate-pulse" />
-                      ) : summary ? (
+                      ) : (
                         <>
                           <div>
                             <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
                               Class Title
                             </p>
                             <p className="text-sm font-bold text-gray-900 dark:text-white truncate">
-                              {summary.title}
+                              {card.class_title}
                             </p>
                           </div>
 
@@ -911,24 +911,15 @@ export default function BootcampManagement() {
                             <Icon icon="lucide:user-check" className="w-4 h-4 text-[#09314F] dark:text-[#BB9E7F] shrink-0" />
                             <div className="min-w-0">
                               <span className="text-[10px] text-gray-400 block leading-none">Tutor</span>
-                              <span className="font-extrabold truncate block">{summary.tutorName}</span>
+                              <span className="font-extrabold truncate block">{card.tutor_name}</span>
                             </div>
                           </div>
 
                           <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
                             <Icon icon="lucide:clock" className="w-4 h-4 text-emerald-500 shrink-0" />
-                            <span className="font-semibold truncate">{summary.scheduleText}</span>
+                            <span className="font-semibold truncate">{card.schedule_text}</span>
                           </div>
                         </>
-                      ) : (
-                        <div className="py-4 text-center bg-gray-50 dark:bg-gray-800/50 rounded-2xl border border-dashed border-gray-200 dark:border-gray-700">
-                          <p className="text-xs font-bold text-gray-500 dark:text-gray-400">
-                            No matching class found
-                          </p>
-                          <p className="text-[11px] text-gray-400 mt-0.5 px-2">
-                            Schedule a {bcSub.label} group class in Master Classes to populate this slot.
-                          </p>
-                        </div>
                       )}
                     </div>
                   </div>
@@ -938,49 +929,49 @@ export default function BootcampManagement() {
                     <div className="flex items-center justify-between gap-2 bg-slate-50 dark:bg-gray-800/70 px-3 py-2 rounded-xl border border-gray-100 dark:border-gray-700 text-[11px]">
                       <div className="flex items-center gap-2 min-w-0 flex-wrap">
                         <span className="font-black text-[#09314F] dark:text-white">
-                          {bcSub.join_stats?.unique_students ?? 0} Joined
+                          {card.join_stats?.unique_students ?? 0} Joined
                         </span>
                         <span className="text-gray-300 dark:text-gray-600">•</span>
                         <span className="font-bold text-amber-700 dark:text-amber-300">
-                          {bcSub.join_stats?.rejoins ?? 0} Rejoins
+                          {card.join_stats?.rejoins ?? 0} Rejoins
                         </span>
                       </div>
                       <button
                         type="button"
-                        onClick={() => handleOpenClassJoins(bcSub)}
+                        onClick={() => handleOpenClassJoins(card)}
                         className="text-[10px] font-black uppercase tracking-wider text-[#09314F] dark:text-[#BB9E7F] hover:underline shrink-0"
                       >
                         View Log
                       </button>
                     </div>
 
-                    {summary?.joinLink ? (
+                    {card.join_link ? (
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
                           onClick={() =>
                             copyText(
-                              bcSub.join_token ? getTrackedClassUrl(bcSub.join_token) : summary.joinLink,
-                              `class-${bcSub.id}`,
-                              `${bcSub.label} tracked class link copied!`
+                              card.join_token ? getTrackedClassUrl(card.join_token) : card.join_link,
+                              `class-${card.id}`,
+                              `${card.label} tracked class link copied!`
                             )
                           }
                           className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all ${
-                            copiedId === `class-${bcSub.id}`
+                            copiedId === `class-${card.id}`
                               ? "bg-emerald-600 text-white"
                               : "bg-[#09314F] hover:bg-[#124b78] dark:bg-[#195382] dark:hover:bg-[#21669e] text-white"
                           }`}
                         >
                           <Icon
-                            icon={copiedId === `class-${bcSub.id}` ? "lucide:check" : "lucide:copy"}
+                            icon={copiedId === `class-${card.id}` ? "lucide:check" : "lucide:copy"}
                             className="w-4 h-4"
                           />
-                          {copiedId === `class-${bcSub.id}` ? "Copied!" : "Copy Class Link"}
+                          {copiedId === `class-${card.id}` ? "Copied!" : "Copy Class Link"}
                         </button>
-                        {!isReadOnly && bcSub.join_token && (
+                        {!isReadOnly && card.join_token && (
                           <button
                             type="button"
-                            onClick={() => handleRegenerateClassToken(bcSub)}
+                            onClick={() => handleRegenerateClassToken(card)}
                             className="p-2.5 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
                             title="Refresh tracked class link"
                           >
@@ -988,7 +979,7 @@ export default function BootcampManagement() {
                           </button>
                         )}
                         <a
-                          href={summary.joinLink}
+                          href={card.join_link}
                           target="_blank"
                           rel="noreferrer"
                           className="p-2.5 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
@@ -1436,18 +1427,18 @@ export default function BootcampManagement() {
                     {!cbtForm.subject_id && (
                       <option value="">Select a subject...</option>
                     )}
-                    {bootcampSubjects.length > 0 && (
-                      <optgroup label="Bootcamp Subjects">
-                        {bootcampSubjects.map((b) => (
+                    {mirroredSubjects.length > 0 && (
+                      <optgroup label="Mirrored Bootcamp Subjects">
+                        {mirroredSubjects.map((b) => (
                           <option key={`bc-${b.subject_id}`} value={String(b.subject_id)}>
                             {b.label}
                           </option>
                         ))}
                       </optgroup>
                     )}
-                    {availableSubjectsToAdd.length > 0 && (
+                    {otherPlatformSubjects.length > 0 && (
                       <optgroup label="Other Platform Subjects">
-                        {availableSubjectsToAdd.map((s) => (
+                        {otherPlatformSubjects.map((s) => (
                           <option key={`plat-${s.id}`} value={String(s.id)}>
                             {formatSubjectDisplayLabel(s)}
                           </option>
@@ -1875,23 +1866,23 @@ export default function BootcampManagement() {
         </div>
       )}
 
-      {/* ── MODAL: ADD BOOTCAMP SUBJECT ────────────────────────────────────── */}
-      {addSubjectModalOpen && (
+      {/* ── MODAL: MIRROR MASTER CLASS SCHEDULE ──────────────────────────────── */}
+      {addScheduleModalOpen && (
         <div className="fixed inset-0 z-[150] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
           <form
-            onSubmit={handleAddBootcampSubject}
+            onSubmit={handleMirrorSchedule}
             className="bg-white dark:bg-gray-900 rounded-3xl w-full max-w-md border border-gray-200 dark:border-gray-800 shadow-2xl overflow-hidden"
           >
             <div className="px-6 py-4 bg-[#09314F] text-white flex items-center justify-between">
               <div>
-                <h3 className="text-base font-black">Add Subject to Bootcamp</h3>
+                <h3 className="text-base font-black">Add Schedule to Bootcamp</h3>
                 <p className="text-[11px] text-white/75">
-                  Links an active curriculum subject to Bootcamp live classes and CBTs.
+                  Select an already-scheduled group Master Class to mirror its tutor and join link.
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => setAddSubjectModalOpen(false)}
+                onClick={() => setAddScheduleModalOpen(false)}
                 className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white"
               >
                 <Icon icon="lucide:x" className="w-5 h-5" />
@@ -1899,84 +1890,61 @@ export default function BootcampManagement() {
             </div>
 
             <div className="p-6 space-y-4">
-              {availableSubjectsToAdd.length === 0 ? (
-                <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs font-semibold text-amber-800 dark:text-amber-200">
-                  All active subjects on the platform are already in Bootcamp. Create a new subject in Subjects Management first to add it here.
+              {availableSchedulesToMirror.length === 0 ? (
+                <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs font-semibold text-amber-800 dark:text-amber-200 space-y-3">
+                  <p>
+                    All active group Master Class schedules are already mirrored in Bootcamp (or none exist yet).
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAddScheduleModalOpen(false);
+                      setShowClassModal(true);
+                    }}
+                    className="px-3.5 py-2 rounded-xl bg-[#09314F] text-white text-xs font-black uppercase tracking-wider"
+                  >
+                    Create New Master Class Schedule
+                  </button>
                 </div>
               ) : (
-                <>
-                  <div>
-                    <label className="block text-[10px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">
-                      Platform Subject
-                    </label>
-                    <select
-                      required
-                      value={newSubjectForm.subject_id}
-                      onChange={(e) =>
-                        setNewSubjectForm((p) => ({ ...p, subject_id: e.target.value }))
-                      }
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-sm font-bold text-gray-900 dark:text-white"
-                    >
-                      {availableSubjectsToAdd.map((sub) => (
-                        <option key={sub.id} value={String(sub.id)}>
-                          {formatSubjectDisplayLabel(sub)}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-[10px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">
-                      Live Class Day (Optional)
-                    </label>
-                    <select
-                      value={newSubjectForm.day_of_week}
-                      onChange={(e) =>
-                        setNewSubjectForm((p) => ({ ...p, day_of_week: e.target.value }))
-                      }
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-sm font-bold text-gray-900 dark:text-white"
-                    >
-                      {DAY_OF_WEEK_OPTIONS.map((d) => (
-                        <option key={d.value || "flex"} value={d.value}>
-                          {d.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-[10px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">
-                      Display Label (Optional)
-                    </label>
-                    <input
-                      type="text"
-                      maxLength={120}
-                      value={newSubjectForm.custom_label}
-                      onChange={(e) =>
-                        setNewSubjectForm((p) => ({ ...p, custom_label: e.target.value }))
-                      }
-                      placeholder="Leave blank to use Course — Subject automatically"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-xs font-bold text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
-                    />
-                  </div>
-                </>
+                <div>
+                  <label
+                    htmlFor="bootcamp-mirror-schedule-select"
+                    className="block text-[10px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1"
+                  >
+                    Master Class Schedule
+                  </label>
+                  <select
+                    id="bootcamp-mirror-schedule-select"
+                    required
+                    value={selectedClassScheduleId}
+                    onChange={(e) => setSelectedClassScheduleId(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-xs font-bold text-gray-900 dark:text-white"
+                  >
+                    {availableSchedulesToMirror.map((sched) => (
+                      <option key={sched.class_schedule_id} value={String(sched.class_schedule_id)}>
+                        {`${sched.label} • ${sched.schedule_text} (${sched.tutor_name})`}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               )}
 
               <div className="flex items-center justify-end gap-3 pt-2">
                 <button
                   type="button"
-                  onClick={() => setAddSubjectModalOpen(false)}
+                  onClick={() => setAddScheduleModalOpen(false)}
                   className="px-4 py-2 rounded-xl text-xs font-bold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
                 >
                   Cancel
                 </button>
-                {availableSubjectsToAdd.length > 0 && (
+                {availableSchedulesToMirror.length > 0 && (
                   <button
                     type="submit"
-                    disabled={addingSubject}
+                    disabled={addingSchedule}
                     className="px-5 py-2.5 bg-[#09314F] hover:bg-[#124b78] dark:bg-[#195382] dark:hover:bg-[#21669e] text-white rounded-xl text-xs font-black uppercase tracking-wider disabled:opacity-60"
                   >
-                    {addingSubject ? "Adding..." : "Add Subject"}
+                    {addingSchedule ? "Adding..." : "Mirror in Bootcamp"}
                   </button>
                 )}
               </div>
@@ -1994,7 +1962,7 @@ export default function BootcampManagement() {
                 <span className="text-[10px] font-black uppercase tracking-widest text-[#BB9E7F] block">
                   Tracked Class Attendance
                 </span>
-                <h3 className="text-lg font-black">{joinsModal.subject?.label}</h3>
+                <h3 className="text-lg font-black">{joinsModal.schedule?.label}</h3>
               </div>
               <button
                 type="button"
@@ -2053,7 +2021,7 @@ export default function BootcampManagement() {
                     id="bootcamp-joins-date"
                     type="date"
                     value={joinsDateFilter}
-                    onChange={(e) => handleOpenClassJoins(joinsModal.subject, e.target.value)}
+                    onChange={(e) => handleOpenClassJoins(joinsModal.schedule, e.target.value)}
                     className="w-full px-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-xs font-bold text-gray-900 dark:text-white dark:[color-scheme:dark]"
                   />
                 </div>

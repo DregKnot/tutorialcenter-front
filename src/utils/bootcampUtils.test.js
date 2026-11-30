@@ -4,6 +4,8 @@ import {
   matchClassForSubject,
   matchClassForBootcampTrack,
   getBootcampCardSummary,
+  flattenGroupSchedules,
+  buildMirroredScheduleCard,
   buildSingleDayWindowInputs,
   validateCbtQuestionsBeforeSave,
 } from "./bootcampUtils";
@@ -97,5 +99,49 @@ describe("bootcampUtils", () => {
     ]);
     expect(res.valid).toBe(false);
     expect(res.error).toMatch(/correct option \(A\) has no answer text/i);
+  });
+
+  test("flattens group schedules cleanly and builds mirrored schedule cards", () => {
+    const classes = [
+      {
+        id: 1,
+        subject_id: 10,
+        title: "JAMB Physics Live",
+        is_private: false,
+        status: "active",
+        subject: { id: 10, name: "Physics", courses: [{ id: 1, title: "JAMB" }] },
+        staffs: [{ id: 3, firstname: "Ngozi", surname: "Eze", role: "tutor", pivot: { role: "lead" } }],
+        schedules: [
+          {
+            id: 55,
+            day_of_week: "friday",
+            start_time: "16:00",
+            end_time: "18:00",
+            sessions: [{ id: 1, class_link: "https://zoom.us/j/jamb-phys", status: "scheduled" }],
+          },
+        ],
+      },
+      {
+        id: 2,
+        subject_id: 10,
+        title: "Private Physics",
+        is_private: true,
+        status: "active",
+        schedules: [{ id: 99, day_of_week: "saturday", start_time: "10:00", end_time: "11:00" }],
+      },
+    ];
+
+    const live = flattenGroupSchedules(classes);
+    expect(live).toHaveLength(1);
+    expect(live[0].class_schedule_id).toBe(55);
+    expect(live[0].join_link).toBe("https://zoom.us/j/jamb-phys");
+
+    const card = buildMirroredScheduleCard(
+      { id: 7, class_schedule_id: 55, join_token: "tok-55", join_stats: { unique_students: 3, rejoins: 1 } },
+      live
+    );
+    expect(card.tutor_name).toBe("Ngozi Eze");
+    expect(card.label).toBe("JAMB — Physics");
+    expect(card.join_stats.rejoins).toBe(1);
   });
 });

@@ -41,7 +41,7 @@ describe("BootcampManagement", () => {
     localStorage.setItem("staff_role", "admin");
 
     axios.get.mockImplementation((url) => {
-      if (url.includes("/api/admin/bootcamp/subjects/") && url.includes("/joins")) {
+      if (url.includes("/api/admin/bootcamp/schedules/") && url.includes("/joins")) {
         return Promise.resolve({
           data: {
             success: true,
@@ -68,16 +68,17 @@ describe("BootcampManagement", () => {
           },
         });
       }
-      if (url.includes("/api/admin/bootcamp/subjects")) {
+      if (url.includes("/api/admin/bootcamp/schedules")) {
         return Promise.resolve({
           data: {
             success: true,
             data: [
               {
                 id: 1,
+                class_schedule_id: 101,
                 subject_id: 1,
                 day_of_week: "monday",
-                label: "JAMB Use of English",
+                label: "JAMB — Use of English",
                 exam_tag: "JAMB",
                 join_token: "cls-tok-eng-1",
                 join_stats: {
@@ -87,7 +88,6 @@ describe("BootcampManagement", () => {
                   rejoins: 4,
                   rejoining_students: 3,
                 },
-                subject: { id: 1, name: "Use of English", courses: [{ id: 1, title: "JAMB" }] },
               },
             ],
           },
@@ -113,12 +113,40 @@ describe("BootcampManagement", () => {
                 title: "JAMB - Use of English",
                 is_private: false,
                 status: "active",
-                zoom_join_url: "https://zoom.us/j/jamb-eng",
+                subject: { id: 1, name: "Use of English", courses: [{ id: 1, title: "JAMB" }] },
                 staffs: [
                   { id: 1, firstname: "Olugbenga", surname: "Raymond", role: "coo", pivot: { role: "assistant" } },
                   { id: 5, firstname: "Blessing", surname: "Adeyemi", role: "tutor", pivot: { role: "lead" } },
                 ],
-                schedules: [{ day_of_week: "monday", start_time: "17:00", end_time: "19:00" }],
+                schedules: [
+                  {
+                    id: 101,
+                    day_of_week: "monday",
+                    start_time: "17:00",
+                    end_time: "19:00",
+                    sessions: [{ id: 1, class_link: "https://zoom.us/j/jamb-eng", status: "scheduled" }],
+                  },
+                ],
+              },
+              {
+                id: 2,
+                subject_id: 9,
+                title: "WAEC - Chemistry",
+                is_private: false,
+                status: "active",
+                subject: { id: 9, name: "Chemistry", courses: [{ id: 2, title: "WAEC" }] },
+                staffs: [
+                  { id: 6, firstname: "Tunde", surname: "Bakare", role: "tutor", pivot: { role: "lead" } },
+                ],
+                schedules: [
+                  {
+                    id: 202,
+                    day_of_week: "friday",
+                    start_time: "16:00",
+                    end_time: "18:00",
+                    sessions: [{ id: 2, class_link: "https://zoom.us/j/waec-chem", status: "scheduled" }],
+                  },
+                ],
               },
               {
                 id: 99,
@@ -126,7 +154,7 @@ describe("BootcampManagement", () => {
                 title: "JAMB - Use of English (1-on-1)",
                 is_private: true,
                 status: "active",
-                zoom_join_url: "https://zoom.us/j/private-only",
+                schedules: [{ id: 999, day_of_week: "sunday", start_time: "12:00", end_time: "13:00" }],
               },
             ],
           },
@@ -175,29 +203,32 @@ describe("BootcampManagement", () => {
 
     expect(await screen.findByText("Blessing Adeyemi")).toBeInTheDocument();
     expect(screen.queryByText("Create Bootcamp CBT")).not.toBeInTheDocument();
-    expect(screen.queryByText("Add Subject")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText(/Remove JAMB Use of English/i)).not.toBeInTheDocument();
+    expect(screen.queryByText("Add Schedule")).not.toBeInTheDocument();
+    expect(screen.queryByText("Mirror Schedule")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Remove JAMB/i)).not.toBeInTheDocument();
     expect(screen.queryByText("Edit Questions")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Copy Class Link/i })).toBeInTheDocument();
   });
 
-  test("admin can add a new platform subject via Add Subject modal", async () => {
+  test("admin mirrors an already-created Master Class schedule via Add Schedule modal", async () => {
     axios.post.mockResolvedValueOnce({ data: { success: true, data: { id: 2 } } });
 
     render(<BootcampManagement />);
 
     expect(await screen.findByText("Blessing Adeyemi")).toBeInTheDocument();
-    const addButtons = screen.getAllByRole("button", { name: /Add Subject/i });
-    fireEvent.click(addButtons[0]);
+    fireEvent.click(screen.getByRole("button", { name: /Add Schedule/i }));
 
-    expect(await screen.findByText(/Add Subject to Bootcamp/i)).toBeInTheDocument();
-    const allAddBtns = screen.getAllByRole("button", { name: /^Add Subject$/i });
-    fireEvent.click(allAddBtns[allAddBtns.length - 1]);
+    expect(await screen.findByText(/Add Schedule to Bootcamp/i)).toBeInTheDocument();
+    const selectEl = screen.getByLabelText(/Master Class Schedule/i);
+    expect(selectEl).toHaveTextContent(/WAEC — Chemistry/i);
+    expect(selectEl).not.toHaveTextContent(/1-on-1/i);
 
-    await screen.findByText(/Subject added to Bootcamp/i);
+    fireEvent.click(screen.getByRole("button", { name: /Mirror in Bootcamp/i }));
+
+    await screen.findByText(/Class schedule added to Bootcamp/i);
     expect(axios.post).toHaveBeenCalledWith(
-      expect.stringContaining("/api/admin/bootcamp/subjects"),
-      expect.objectContaining({ subject_id: 9 }),
+      expect.stringContaining("/api/admin/bootcamp/schedules"),
+      { class_schedule_id: 202 },
       expect.any(Object)
     );
   });
