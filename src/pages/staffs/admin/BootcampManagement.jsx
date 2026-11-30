@@ -1328,10 +1328,14 @@ export default function BootcampManagement() {
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">
+                  <label
+                    htmlFor="bootcamp-cbt-exam-date"
+                    className="block text-[10px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1"
+                  >
                     Exam Date (1-Day Test)
                   </label>
                   <input
+                    id="bootcamp-cbt-exam-date"
                     type="date"
                     required
                     value={cbtForm.exam_date}
@@ -1357,10 +1361,14 @@ export default function BootcampManagement() {
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">
+                  <label
+                    htmlFor="bootcamp-cbt-opens-at"
+                    className="block text-[10px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1"
+                  >
                     Opens At (1-Day Window)
                   </label>
                   <input
+                    id="bootcamp-cbt-opens-at"
                     type="datetime-local"
                     value={cbtForm.starts_at}
                     onChange={(e) => setCbtForm((p) => ({ ...p, starts_at: e.target.value }))}
@@ -1369,10 +1377,14 @@ export default function BootcampManagement() {
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">
+                  <label
+                    htmlFor="bootcamp-cbt-closes-at"
+                    className="block text-[10px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1"
+                  >
                     Closes At (Auto-Expiry)
                   </label>
                   <input
+                    id="bootcamp-cbt-closes-at"
                     type="datetime-local"
                     value={cbtForm.expires_at}
                     onChange={(e) => setCbtForm((p) => ({ ...p, expires_at: e.target.value }))}

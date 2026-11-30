@@ -1,6 +1,7 @@
 import React from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
 import axios from "axios";
+import BootcampCbt from "./BootcampCbt";
 
 const mockNavigate = jest.fn();
 
@@ -26,8 +27,6 @@ jest.mock("axios", () => ({
   get: jest.fn(),
   post: jest.fn(),
 }));
-
-import BootcampCbt from "./BootcampCbt";
 
 describe("BootcampCbt public page", () => {
   beforeEach(() => {

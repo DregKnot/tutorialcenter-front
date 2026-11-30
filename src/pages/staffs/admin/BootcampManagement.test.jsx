@@ -1,6 +1,7 @@
 import React from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
 import axios from "axios";
+import BootcampManagement from "./BootcampManagement";
 
 jest.mock("@iconify/react", () => ({
   Icon: (props) => <span data-testid="icon" {...props} />,
@@ -31,8 +32,6 @@ jest.mock("axios", () => ({
   post: jest.fn(),
   delete: jest.fn(),
 }));
-
-import BootcampManagement from "./BootcampManagement";
 
 describe("BootcampManagement", () => {
   beforeEach(() => {
@@ -178,15 +177,16 @@ describe("BootcampManagement", () => {
     expect(await screen.findByText(/20 Slots/i)).toBeInTheDocument();
     expect(screen.getByText(/Exam Date \(1-Day Test\)/i)).toBeInTheDocument();
 
-    const dateInput = document.querySelector('input[type="date"]');
+    const dateInput = screen.getByLabelText(/Exam Date \(1-Day Test\)/i);
     fireEvent.change(dateInput, { target: { value: "2026-12-05" } });
 
-    const dtInputs = document.querySelectorAll('input[type="datetime-local"]');
-    expect(dtInputs[0].value).toBe("2026-12-05T00:00");
-    expect(dtInputs[1].value).toBe("2026-12-05T23:59");
+    const opensAtInput = screen.getByLabelText(/Opens At \(1-Day Window\)/i);
+    const closesAtInput = screen.getByLabelText(/Closes At \(Auto-Expiry\)/i);
+    expect(opensAtInput.value).toBe("2026-12-05T00:00");
+    expect(closesAtInput.value).toBe("2026-12-05T23:59");
 
-    fireEvent.change(dtInputs[0], { target: { value: "2026-12-05T14:31" } });
-    fireEvent.change(dtInputs[1], { target: { value: "2026-12-05T15:00" } });
+    fireEvent.change(opensAtInput, { target: { value: "2026-12-05T14:31" } });
+    fireEvent.change(closesAtInput, { target: { value: "2026-12-05T15:00" } });
     fireEvent.change(screen.getByPlaceholderText(/Enter question\.\.\./i), {
       target: { value: "Sample time check Q?" },
     });
