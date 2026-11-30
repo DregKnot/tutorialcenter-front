@@ -41,6 +41,33 @@ describe("BootcampManagement", () => {
     localStorage.setItem("staff_role", "admin");
 
     axios.get.mockImplementation((url) => {
+      if (url.includes("/api/admin/bootcamp/subjects/") && url.includes("/joins")) {
+        return Promise.resolve({
+          data: {
+            success: true,
+            data: {
+              summary: {
+                date: "2026-11-30",
+                unique_students: 12,
+                total_clicks: 16,
+                rejoins: 4,
+                rejoining_students: 3,
+              },
+              joins: [
+                {
+                  id: 1,
+                  full_name: "Chinedu Okeke",
+                  phone: "08031234567",
+                  click_count: 3,
+                  rejoin_count: 2,
+                  is_rejoin: true,
+                  last_joined_at: "2026-11-30T17:15:00Z",
+                },
+              ],
+            },
+          },
+        });
+      }
       if (url.includes("/api/admin/bootcamp/subjects")) {
         return Promise.resolve({
           data: {
@@ -52,6 +79,14 @@ describe("BootcampManagement", () => {
                 day_of_week: "monday",
                 label: "JAMB Use of English",
                 exam_tag: "JAMB",
+                join_token: "cls-tok-eng-1",
+                join_stats: {
+                  date: "2026-11-30",
+                  unique_students: 12,
+                  total_clicks: 16,
+                  rejoins: 4,
+                  rejoining_students: 3,
+                },
                 subject: { id: 1, name: "Use of English", courses: [{ id: 1, title: "JAMB" }] },
               },
             ],
@@ -208,5 +243,25 @@ describe("BootcampManagement", () => {
     expect(postedPayload.exam_date).toBe("2026-12-05");
     expect(postedPayload.starts_at).toBe("2026-12-05T14:31:00+01:00");
     expect(postedPayload.expires_at).toBe("2026-12-05T15:00:00+01:00");
+  });
+
+  test("shows tracked Joined vs Rejoins counts, opens View Log modal, and copies tracked class URL", async () => {
+    Object.assign(navigator, {
+      clipboard: { writeText: jest.fn() },
+    });
+
+    render(<BootcampManagement />);
+
+    expect(await screen.findByText("12 Joined")).toBeInTheDocument();
+    expect(screen.getByText("4 Rejoins")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Copy Class Link/i }));
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
+      expect.stringContaining("/bootcamp/class/cls-tok-eng-1")
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /View Log/i }));
+    expect(await screen.findByText("Chinedu Okeke")).toBeInTheDocument();
+    expect(screen.getByText(/1st join \+ 2 rejoins/i)).toBeInTheDocument();
   });
 });

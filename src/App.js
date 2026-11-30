@@ -130,6 +130,7 @@ const AdminSubjectModules = lazy(() => import("./pages/staffs/admin/AdminSubject
 const ModelCreation = lazy(() => import("./pages/staffs/admin/ModelCreation.jsx"));
 const BootcampManagement = lazy(() => import("./pages/staffs/admin/BootcampManagement.jsx"));
 const BootcampCbt = lazy(() => import("./pages/public/BootcampCbt.jsx"));
+const BootcampClassGate = lazy(() => import("./pages/public/BootcampClassGate.jsx"));
 
 function App() {
   const { isSplashing: isUserSplashing } = useAuth();
@@ -167,6 +168,7 @@ function App() {
             <Route path="/" element={<Home />} />
             <Route path="/cognitive-test" element={<CognitiveTest />} />
             <Route path="/bootcamp/cbt/:token" element={<BootcampCbt />} />
+            <Route path="/bootcamp/class/:token" element={<BootcampClassGate />} />
             <Route path="/guardian/login" element={<GuardianLogin />} />
             <Route path="/login" element={<LoginSelection />} />
             {BadgeDemo && <Route path="/badge-demo" element={<BadgeDemo />} />}

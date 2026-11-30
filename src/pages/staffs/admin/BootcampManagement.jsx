@@ -103,6 +103,7 @@ export default function BootcampManagement() {
   // --- DYNAMIC BOOTCAMP SUBJECTS & LIVE CLASSES STATE ---
   const [bootcampSubjects, setBootcampSubjects] = useState([]);
   const [subjectsLoading, setSubjectsLoading] = useState(true);
+  const [apiLoadError, setApiLoadError] = useState("");
   const [allPlatformSubjects, setAllPlatformSubjects] = useState([]);
   const [addSubjectModalOpen, setAddSubjectModalOpen] = useState(false);
   const [addingSubject, setAddingSubject] = useState(false);
@@ -111,6 +112,11 @@ export default function BootcampManagement() {
     day_of_week: "",
     custom_label: "",
   });
+
+  // --- CLASS LINK JOIN ANALYTICS MODAL ---
+  const [joinsModal, setJoinsModal] = useState(null);
+  const [joinsLoading, setJoinsLoading] = useState(false);
+  const [joinsDateFilter, setJoinsDateFilter] = useState(() => getTodayLagosYMD());
 
   const [classes, setClasses] = useState([]);
   const [classesLoading, setClassesLoading] = useState(true);
@@ -165,8 +171,15 @@ export default function BootcampManagement() {
       setBootcampSubjects(Array.isArray(bcRes.data?.data) ? bcRes.data.data : []);
       const subList = allSubRes.data?.subjects || allSubRes.data?.data || [];
       setAllPlatformSubjects(Array.isArray(subList) ? subList : []);
+      setApiLoadError("");
     } catch (err) {
       console.error("Failed to fetch Bootcamp subjects:", err);
+      const status = err.response?.status;
+      setApiLoadError(
+        status === 404
+          ? `Bootcamp API returned 404 at ${API_BASE_URL}. Pull tutorialcenter-back-live, run php artisan migrate --force && php artisan route:clear, or point REACT_APP_API_URL to the live Bootcamp backend.`
+          : err.response?.data?.message || "Failed to load Bootcamp subjects."
+      );
       setBootcampSubjects([]);
     } finally {
       setSubjectsLoading(false);
@@ -200,6 +213,12 @@ export default function BootcampManagement() {
       setCbts(Array.isArray(res.data?.data) ? res.data.data : []);
     } catch (err) {
       console.error("Failed to fetch Bootcamp CBTs:", err);
+      const status = err.response?.status;
+      if (status === 404) {
+        setApiLoadError(
+          `Bootcamp API returned 404 at ${API_BASE_URL}. Pull tutorialcenter-back-live, run php artisan migrate --force && php artisan route:clear, or point REACT_APP_API_URL to the live Bootcamp backend.`
+        );
+      }
       setCbts([]);
     } finally {
       setCbtsLoading(false);
@@ -325,6 +344,70 @@ export default function BootcampManagement() {
   const getPublicCbtUrl = (accessToken) => {
     const origin = process.env.REACT_APP_FRONTEND_URL || window.location.origin;
     return `${origin}/bootcamp/cbt/${accessToken}`;
+  };
+
+  const getTrackedClassUrl = (joinToken) => {
+    const origin = process.env.REACT_APP_FRONTEND_URL || window.location.origin;
+    return `${origin}/bootcamp/class/${joinToken}`;
+  };
+
+  const handleOpenClassJoins = async (bcSub, dateOverride = null) => {
+    const targetDate = dateOverride || joinsDateFilter || getTodayLagosYMD();
+    setJoinsDateFilter(targetDate);
+    setJoinsLoading(true);
+    setJoinsModal({
+      subject: bcSub,
+      summary: bcSub.join_stats || {
+        date: targetDate,
+        unique_students: 0,
+        total_clicks: 0,
+        rejoins: 0,
+        rejoining_students: 0,
+      },
+      joins: [],
+    });
+    try {
+      const res = await axios.get(`${API_BASE_URL}/api/admin/bootcamp/subjects/${bcSub.id}/joins`, {
+        headers: authHeaders,
+        params: { date: targetDate },
+      });
+      setJoinsModal({
+        subject: bcSub,
+        summary: res.data?.data?.summary || {
+          date: targetDate,
+          unique_students: 0,
+          total_clicks: 0,
+          rejoins: 0,
+          rejoining_students: 0,
+        },
+        joins: Array.isArray(res.data?.data?.joins) ? res.data.data.joins : [],
+      });
+    } catch (err) {
+      showToast("error", err.response?.data?.message || "Failed to load class join stats.");
+    } finally {
+      setJoinsLoading(false);
+    }
+  };
+
+  const handleRegenerateClassToken = async (bcSub) => {
+    if (
+      !window.confirm(
+        `Refresh the tracked class link for "${bcSub.label}"? Previous class links will stop working, while join counts stay safe.`
+      )
+    ) {
+      return;
+    }
+    try {
+      await axios.post(
+        `${API_BASE_URL}/api/admin/bootcamp/subjects/${bcSub.id}/regenerate-token`,
+        {},
+        { headers: authHeaders }
+      );
+      showToast("success", `New tracked class link generated for ${bcSub.label}.`);
+      fetchBootcampSubjects();
+    } catch (err) {
+      showToast("error", err.response?.data?.message || "Could not refresh class link.");
+    }
   };
 
   // --- CBT EDITOR HANDLERS ---
@@ -692,6 +775,23 @@ export default function BootcampManagement() {
           )}
         </div>
 
+        {apiLoadError && (
+          <div className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 rounded-2xl p-4 flex items-start justify-between gap-3 text-xs font-bold text-rose-800 dark:text-rose-200">
+            <div className="flex items-start gap-2.5">
+              <Icon icon="lucide:alert-triangle" className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+              <span>{apiLoadError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setApiLoadError("")}
+              className="text-rose-500 hover:text-rose-700 font-black"
+              aria-label="Dismiss error banner"
+            >
+              ×
+            </button>
+          </div>
+        )}
+
         {/* ── TOP SECTION: DYNAMIC BOOTCAMP SUBJECTS & LIVE CLASS CARDS ─────── */}
         <section className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -701,7 +801,7 @@ export default function BootcampManagement() {
                 Bootcamp Subjects & Live Classes ({bootcampClassCards.length})
               </h2>
               <p className="text-xs text-gray-500 dark:text-gray-400">
-                Linked directly to active group Master Classes by subject (private 1-on-1 classes are excluded). Check attendance in Zoom Pro Reports.
+                Linked to active group Master Classes. Copy Class Link shares a tracked student gate that counts unique joiners vs rejoins.
               </p>
             </div>
 
@@ -833,16 +933,36 @@ export default function BootcampManagement() {
                     </div>
                   </div>
 
-                  <div className="px-4 pb-4 pt-2 border-t border-gray-100 dark:border-gray-800 space-y-2">
+                  <div className="px-4 pb-4 pt-2 border-t border-gray-100 dark:border-gray-800 space-y-2.5">
+                    {/* Tracked Class Attendance Summary Pill Row */}
+                    <div className="flex items-center justify-between gap-2 bg-slate-50 dark:bg-gray-800/70 px-3 py-2 rounded-xl border border-gray-100 dark:border-gray-700 text-[11px]">
+                      <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                        <span className="font-black text-[#09314F] dark:text-white">
+                          {bcSub.join_stats?.unique_students ?? 0} Joined
+                        </span>
+                        <span className="text-gray-300 dark:text-gray-600">•</span>
+                        <span className="font-bold text-amber-700 dark:text-amber-300">
+                          {bcSub.join_stats?.rejoins ?? 0} Rejoins
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenClassJoins(bcSub)}
+                        className="text-[10px] font-black uppercase tracking-wider text-[#09314F] dark:text-[#BB9E7F] hover:underline shrink-0"
+                      >
+                        View Log
+                      </button>
+                    </div>
+
                     {summary?.joinLink ? (
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
                           onClick={() =>
                             copyText(
-                              summary.joinLink,
+                              bcSub.join_token ? getTrackedClassUrl(bcSub.join_token) : summary.joinLink,
                               `class-${bcSub.id}`,
-                              `${bcSub.label} class link copied!`
+                              `${bcSub.label} tracked class link copied!`
                             )
                           }
                           className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all ${
@@ -857,12 +977,22 @@ export default function BootcampManagement() {
                           />
                           {copiedId === `class-${bcSub.id}` ? "Copied!" : "Copy Class Link"}
                         </button>
+                        {!isReadOnly && bcSub.join_token && (
+                          <button
+                            type="button"
+                            onClick={() => handleRegenerateClassToken(bcSub)}
+                            className="p-2.5 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+                            title="Refresh tracked class link"
+                          >
+                            <Icon icon="lucide:refresh-cw" className="w-4 h-4" />
+                          </button>
+                        )}
                         <a
                           href={summary.joinLink}
                           target="_blank"
                           rel="noreferrer"
                           className="p-2.5 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
-                          title="Open meeting link"
+                          title="Open raw Zoom/Meet room"
                         >
                           <Icon icon="lucide:external-link" className="w-4 h-4" />
                         </a>
@@ -1852,6 +1982,136 @@ export default function BootcampManagement() {
               </div>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* ── MODAL: CLASS JOIN & REJOIN LOGS ──────────────────────────────────── */}
+      {joinsModal && (
+        <div className="fixed inset-0 z-[210] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-gray-900 rounded-3xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden shadow-2xl border border-gray-200 dark:border-gray-800">
+            <div className="bg-[#09314F] px-6 py-4 text-white flex items-center justify-between gap-3">
+              <div>
+                <span className="text-[10px] font-black uppercase tracking-widest text-[#BB9E7F] block">
+                  Tracked Class Attendance
+                </span>
+                <h3 className="text-lg font-black">{joinsModal.subject?.label}</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setJoinsModal(null)}
+                className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white"
+              >
+                <Icon icon="lucide:x" className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 flex-1">
+                  <div className="bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 rounded-2xl p-3">
+                    <span className="text-[10px] font-black uppercase text-emerald-700 dark:text-emerald-300 block">
+                      Unique Students
+                    </span>
+                    <span className="text-xl font-black text-emerald-900 dark:text-white">
+                      {joinsModal.summary?.unique_students ?? 0}
+                    </span>
+                  </div>
+                  <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 rounded-2xl p-3">
+                    <span className="text-[10px] font-black uppercase text-amber-700 dark:text-amber-300 block">
+                      Rejoins
+                    </span>
+                    <span className="text-xl font-black text-amber-900 dark:text-white">
+                      {joinsModal.summary?.rejoins ?? 0}
+                    </span>
+                  </div>
+                  <div className="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900 rounded-2xl p-3">
+                    <span className="text-[10px] font-black uppercase text-blue-700 dark:text-blue-300 block">
+                      Total Clicks
+                    </span>
+                    <span className="text-xl font-black text-blue-900 dark:text-white">
+                      {joinsModal.summary?.total_clicks ?? 0}
+                    </span>
+                  </div>
+                  <div className="bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-900 rounded-2xl p-3">
+                    <span className="text-[10px] font-black uppercase text-purple-700 dark:text-purple-300 block">
+                      Students Rejoined
+                    </span>
+                    <span className="text-xl font-black text-purple-900 dark:text-white">
+                      {joinsModal.summary?.rejoining_students ?? 0}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="w-full sm:w-auto">
+                  <label
+                    htmlFor="bootcamp-joins-date"
+                    className="block text-[10px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1"
+                  >
+                    Session Date
+                  </label>
+                  <input
+                    id="bootcamp-joins-date"
+                    type="date"
+                    value={joinsDateFilter}
+                    onChange={(e) => handleOpenClassJoins(joinsModal.subject, e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-xs font-bold text-gray-900 dark:text-white dark:[color-scheme:dark]"
+                  />
+                </div>
+              </div>
+
+              {joinsLoading ? (
+                <div className="py-10 text-center text-xs font-bold text-gray-500">Loading join log...</div>
+              ) : joinsModal.joins.length === 0 ? (
+                <div className="py-10 text-center bg-gray-50 dark:bg-gray-800/40 rounded-2xl border border-dashed border-gray-200 dark:border-gray-700">
+                  <p className="text-xs font-bold text-gray-500 dark:text-gray-400">
+                    No student join clicks recorded on {joinsDateFilter}.
+                  </p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto border border-gray-200 dark:border-gray-800 rounded-2xl">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-gray-50 dark:bg-gray-800 text-[10px] font-black uppercase text-gray-500 dark:text-gray-400">
+                      <tr>
+                        <th className="px-4 py-3">Student</th>
+                        <th className="px-4 py-3">Phone</th>
+                        <th className="px-4 py-3">Clicks</th>
+                        <th className="px-4 py-3">Status</th>
+                        <th className="px-4 py-3">Last Click</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+                      {joinsModal.joins.map((j) => (
+                        <tr key={j.id}>
+                          <td className="px-4 py-3 font-bold text-gray-900 dark:text-white">{j.full_name}</td>
+                          <td className="px-4 py-3 text-gray-600 dark:text-gray-300 font-semibold">{j.phone}</td>
+                          <td className="px-4 py-3 font-black">{j.click_count}</td>
+                          <td className="px-4 py-3">
+                            {j.rejoin_count > 0 ? (
+                              <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 text-[10px] font-black">
+                                1st join + {j.rejoin_count} rejoin{j.rejoin_count === 1 ? "" : "s"}
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 text-[10px] font-black">
+                                1st Join Only
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-gray-500 dark:text-gray-400">
+                            {j.last_joined_at
+                              ? new Date(j.last_joined_at).toLocaleTimeString([], {
+                                  hour: "numeric",
+                                  minute: "2-digit",
+                                })
+                              : "-"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       )}
 
