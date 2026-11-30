@@ -5,9 +5,14 @@ import StaffDashboardLayout from "../../../components/private/staffs/DashboardLa
 import CreateMasterClassModal from "../../../components/private/staffs/AdminMasterclassModal.jsx";
 import { isReadOnlyStaff } from "../../../utils/roleUtils.js";
 import {
-  BOOTCAMP_TRACKS,
-  matchClassForBootcampTrack,
+  TRACK_ACCENTS,
+  TRACK_BADGE_STYLES,
+  DAY_OF_WEEK_OPTIONS,
+  formatSubjectDisplayLabel,
+  formatDayLabel,
+  matchClassForSubject,
   getBootcampCardSummary,
+  validateCbtQuestionsBeforeSave,
   getTodayLagosYMD,
   buildSingleDayWindowInputs,
   formatDurationClock,
@@ -95,7 +100,18 @@ export default function BootcampManagement() {
     setTimeout(() => setToast(null), 3500);
   }, []);
 
-  // --- LIVE CLASSES STATE ---
+  // --- DYNAMIC BOOTCAMP SUBJECTS & LIVE CLASSES STATE ---
+  const [bootcampSubjects, setBootcampSubjects] = useState([]);
+  const [subjectsLoading, setSubjectsLoading] = useState(true);
+  const [allPlatformSubjects, setAllPlatformSubjects] = useState([]);
+  const [addSubjectModalOpen, setAddSubjectModalOpen] = useState(false);
+  const [addingSubject, setAddingSubject] = useState(false);
+  const [newSubjectForm, setNewSubjectForm] = useState({
+    subject_id: "",
+    day_of_week: "",
+    custom_label: "",
+  });
+
   const [classes, setClasses] = useState([]);
   const [classesLoading, setClassesLoading] = useState(true);
   const [copiedId, setCopiedId] = useState(null);
@@ -104,7 +120,7 @@ export default function BootcampManagement() {
   // --- CBT STATE ---
   const [cbts, setCbts] = useState([]);
   const [cbtsLoading, setCbtsLoading] = useState(true);
-  const [activeTrackFilter, setActiveTrackFilter] = useState("all");
+  const [activeSubjectFilter, setActiveSubjectFilter] = useState("all");
   const [activeSectionTab, setActiveSectionTab] = useState("cbts"); // "cbts" | "participants"
 
   // --- CBT EDITOR MODAL ---
@@ -115,9 +131,9 @@ export default function BootcampManagement() {
     const todayYmd = getTodayLagosYMD();
     const win = buildSingleDayWindowInputs(todayYmd);
     return {
-      title: "Day 1 - JAMB Use of English",
-      subject_track: "jamb_english",
-      cbt_date: todayYmd,
+      title: "Day 1 - Bootcamp CBT",
+      subject_id: "",
+      exam_date: todayYmd,
       duration_minutes: 20,
       starts_at: win.starts_at,
       expires_at: win.expires_at,
@@ -137,6 +153,25 @@ export default function BootcampManagement() {
   const [participantsLoading, setParticipantsLoading] = useState(false);
   const [participantSearch, setParticipantSearch] = useState("");
   const [resetPinResult, setResetPinResult] = useState(null);
+
+  // --- FETCH BOOTCAMP SUBJECTS & PLATFORM SUBJECTS ---
+  const fetchBootcampSubjects = useCallback(async () => {
+    setSubjectsLoading(true);
+    try {
+      const [bcRes, allSubRes] = await Promise.all([
+        axios.get(`${API_BASE_URL}/api/admin/bootcamp/subjects`, { headers: authHeaders }),
+        axios.get(`${API_BASE_URL}/api/subjects`, { headers: { Accept: "application/json" } }),
+      ]);
+      setBootcampSubjects(Array.isArray(bcRes.data?.data) ? bcRes.data.data : []);
+      const subList = allSubRes.data?.subjects || allSubRes.data?.data || [];
+      setAllPlatformSubjects(Array.isArray(subList) ? subList : []);
+    } catch (err) {
+      console.error("Failed to fetch Bootcamp subjects:", err);
+      setBootcampSubjects([]);
+    } finally {
+      setSubjectsLoading(false);
+    }
+  }, [API_BASE_URL, authHeaders]);
 
   // --- FETCH CLASSES ---
   const fetchClasses = useCallback(async () => {
@@ -192,9 +227,10 @@ export default function BootcampManagement() {
   );
 
   useEffect(() => {
+    fetchBootcampSubjects();
     fetchClasses();
     fetchCbts();
-  }, [fetchClasses, fetchCbts]);
+  }, [fetchBootcampSubjects, fetchClasses, fetchCbts]);
 
   useEffect(() => {
     if (activeSectionTab === "participants") {
@@ -203,14 +239,80 @@ export default function BootcampManagement() {
   }, [activeSectionTab, participantSearch, fetchParticipants]);
 
   const bootcampClassCards = useMemo(() => {
-    return BOOTCAMP_TRACKS.map((track) => {
-      const matched = matchClassForBootcampTrack(classes, track);
+    return bootcampSubjects.map((bcSub, idx) => {
+      const matched = matchClassForSubject(classes, bcSub);
       return {
-        track,
-        summary: getBootcampCardSummary(matched, track),
+        bcSub,
+        accent: TRACK_ACCENTS[idx % TRACK_ACCENTS.length],
+        badgeBg: TRACK_BADGE_STYLES[idx % TRACK_BADGE_STYLES.length],
+        summary: getBootcampCardSummary(matched, bcSub),
       };
     });
-  }, [classes]);
+  }, [bootcampSubjects, classes]);
+
+  const availableSubjectsToAdd = useMemo(() => {
+    const existingIds = new Set(bootcampSubjects.map((b) => Number(b.subject_id)));
+    return allPlatformSubjects.filter((s) => !existingIds.has(Number(s.id)));
+  }, [allPlatformSubjects, bootcampSubjects]);
+
+  const openAddSubjectModal = () => {
+    const firstAvailable = availableSubjectsToAdd[0]?.id || "";
+    setNewSubjectForm({
+      subject_id: firstAvailable ? String(firstAvailable) : "",
+      day_of_week: "",
+      custom_label: "",
+    });
+    setAddSubjectModalOpen(true);
+  };
+
+  const handleAddBootcampSubject = async (e) => {
+    e.preventDefault();
+    if (!newSubjectForm.subject_id) {
+      showToast("error", "Please select a subject to add.");
+      return;
+    }
+    setAddingSubject(true);
+    try {
+      await axios.post(
+        `${API_BASE_URL}/api/admin/bootcamp/subjects`,
+        {
+          subject_id: Number(newSubjectForm.subject_id),
+          day_of_week: newSubjectForm.day_of_week || null,
+          custom_label: newSubjectForm.custom_label.trim() || null,
+        },
+        { headers: authHeaders }
+      );
+      showToast("success", "Subject added to Bootcamp!");
+      setAddSubjectModalOpen(false);
+      fetchBootcampSubjects();
+    } catch (err) {
+      showToast("error", err.response?.data?.message || "Failed to add Bootcamp subject.");
+    } finally {
+      setAddingSubject(false);
+    }
+  };
+
+  const handleRemoveBootcampSubject = async (bcSub) => {
+    if (
+      !window.confirm(
+        `Remove "${bcSub.label}" from Bootcamp? Existing Master Classes and past CBT records will not be deleted.`
+      )
+    ) {
+      return;
+    }
+    try {
+      await axios.delete(`${API_BASE_URL}/api/admin/bootcamp/subjects/${bcSub.id}`, {
+        headers: authHeaders,
+      });
+      showToast("success", `"${bcSub.label}" removed from Bootcamp.`);
+      if (String(activeSubjectFilter) === String(bcSub.subject_id)) {
+        setActiveSubjectFilter("all");
+      }
+      fetchBootcampSubjects();
+    } catch (err) {
+      showToast("error", err.response?.data?.message || "Failed to remove Bootcamp subject.");
+    }
+  };
 
   const copyText = (text, key, label = "Link copied!") => {
     if (!text) return;
@@ -226,16 +328,23 @@ export default function BootcampManagement() {
   };
 
   // --- CBT EDITOR HANDLERS ---
-  const openCreateCbt = (defaultTrackKey = "jamb_english") => {
-    const track = BOOTCAMP_TRACKS.find((t) => t.key === defaultTrackKey) || BOOTCAMP_TRACKS[0];
-    const nextNum = cbts.filter((c) => c.subject_track === track.key).length + 1;
+  const openCreateCbt = (defaultSubjectId = null) => {
+    const fallbackSub =
+      bootcampSubjects.find((s) => Number(s.subject_id) === Number(defaultSubjectId)) ||
+      bootcampSubjects[0] ||
+      allPlatformSubjects[0];
+    const resolvedSubjectId = defaultSubjectId || fallbackSub?.subject_id || fallbackSub?.id || "";
+    const resolvedLabel =
+      fallbackSub?.label || (fallbackSub ? formatSubjectDisplayLabel(fallbackSub) : "Bootcamp CBT");
+    const nextNum =
+      cbts.filter((c) => Number(c.subject_id) === Number(resolvedSubjectId)).length + 1;
     const todayYmd = getTodayLagosYMD();
     const win = buildSingleDayWindowInputs(todayYmd);
     setEditingCbtId(null);
     setCbtForm({
-      title: `CBT ${nextNum} - ${track.label}`,
-      subject_track: track.key,
-      cbt_date: todayYmd,
+      title: `CBT ${nextNum} - ${resolvedLabel}`,
+      subject_id: resolvedSubjectId ? String(resolvedSubjectId) : "",
+      exam_date: todayYmd,
       duration_minutes: 20,
       starts_at: win.starts_at,
       expires_at: win.expires_at,
@@ -246,7 +355,7 @@ export default function BootcampManagement() {
     setEditorOpen(true);
   };
 
-  const handleCbtDateChange = (nextDateYmd) => {
+  const handleExamDateChange = (nextDateYmd) => {
     setCbtForm((prev) => {
       const startTimePart = prev.starts_at?.includes("T")
         ? prev.starts_at.split("T")[1]
@@ -256,7 +365,7 @@ export default function BootcampManagement() {
         : "23:59";
       return {
         ...prev,
-        cbt_date: nextDateYmd,
+        exam_date: nextDateYmd,
         starts_at: nextDateYmd ? `${nextDateYmd}T${startTimePart}` : "",
         expires_at: nextDateYmd ? `${nextDateYmd}T${endTimePart}` : "",
       };
@@ -290,8 +399,8 @@ export default function BootcampManagement() {
       setEditingCbtId(cbt.id);
       setCbtForm({
         title: loadedCbt.title || "",
-        subject_track: loadedCbt.subject_track || "jamb_english",
-        cbt_date: loadedCbt.cbt_date || loadedCbt.week_start_date || getTodayLagosYMD(),
+        subject_id: loadedCbt.subject_id ? String(loadedCbt.subject_id) : "",
+        exam_date: loadedCbt.exam_date || loadedCbt.cbt_date || getTodayLagosYMD(),
         duration_minutes: loadedCbt.duration_minutes || 20,
         starts_at: toLocalDateTimeInput(loadedCbt.starts_at),
         expires_at: toLocalDateTimeInput(loadedCbt.expires_at),
@@ -352,46 +461,36 @@ export default function BootcampManagement() {
       showToast("error", "Please enter a CBT title.");
       return;
     }
-
-    const populatedQuestions = cbtQuestions.filter(
-      (q) =>
-        q.question_text.trim() !== "" ||
-        q.options.some((opt) => opt.text.trim() !== "")
-    );
-
-    if (populatedQuestions.length === 0) {
-      showToast("error", "Please fill in at least 1 question before saving.");
+    if (!cbtForm.subject_id) {
+      showToast("error", "Please select a Bootcamp subject.");
+      return;
+    }
+    if (!cbtForm.exam_date) {
+      showToast("error", "Please pick the exam date.");
+      return;
+    }
+    if (cbtForm.starts_at && cbtForm.expires_at && cbtForm.expires_at < cbtForm.starts_at) {
+      showToast("error", "Closes At time must be after Opens At time.");
       return;
     }
 
-    for (let i = 0; i < populatedQuestions.length; i++) {
-      const q = populatedQuestions[i];
-      if (!q.question_text.trim()) {
-        showToast("error", `Question #${i + 1} is missing question text.`);
-        return;
-      }
-      const filledOpts = q.options.filter((o) => o.text.trim() !== "");
-      if (filledOpts.length < 2) {
-        showToast("error", `Question #${i + 1} needs at least 2 answer options.`);
-        return;
-      }
+    const qValidation = validateCbtQuestionsBeforeSave(cbtQuestions);
+    if (!qValidation.valid) {
+      showToast("error", qValidation.error);
+      return;
     }
-
-    const sanitizedQuestions = populatedQuestions.map((q) => ({
-      ...q,
-      options: q.options.filter((o) => o.text.trim() !== ""),
-    }));
 
     setSavingCbt(true);
     try {
       const payload = {
-        ...cbtForm,
-        cbt_date: cbtForm.cbt_date,
-        week_start_date: cbtForm.cbt_date,
+        title: cbtForm.title.trim(),
+        subject_id: Number(cbtForm.subject_id),
+        exam_date: cbtForm.exam_date,
         duration_minutes: Number(cbtForm.duration_minutes) || 20,
         starts_at: toLagosOffsetIsoString(cbtForm.starts_at),
         expires_at: toLagosOffsetIsoString(cbtForm.expires_at),
-        questions: sanitizedQuestions,
+        is_active: Boolean(cbtForm.is_active),
+        questions: qValidation.questions,
       };
 
       if (editingCbtId) {
@@ -496,9 +595,30 @@ export default function BootcampManagement() {
   };
 
   const filteredCbts = useMemo(() => {
-    if (activeTrackFilter === "all") return cbts;
-    return cbts.filter((c) => c.subject_track === activeTrackFilter);
-  }, [cbts, activeTrackFilter]);
+    if (activeSubjectFilter === "all") return cbts;
+    return cbts.filter((c) => String(c.subject_id) === String(activeSubjectFilter));
+  }, [cbts, activeSubjectFilter]);
+
+  const filterSubjects = useMemo(() => {
+    const map = new Map();
+    bootcampSubjects.forEach((b, idx) => {
+      map.set(String(b.subject_id), {
+        subject_id: b.subject_id,
+        label: b.label,
+        badgeBg: TRACK_BADGE_STYLES[idx % TRACK_BADGE_STYLES.length],
+      });
+    });
+    cbts.forEach((c) => {
+      if (c.subject_id && !map.has(String(c.subject_id))) {
+        map.set(String(c.subject_id), {
+          subject_id: c.subject_id,
+          label: c.subject_label || "Subject",
+          badgeBg: TRACK_BADGE_STYLES[map.size % TRACK_BADGE_STYLES.length],
+        });
+      }
+    });
+    return Array.from(map.values());
+  }, [bootcampSubjects, cbts]);
 
   const activeQuestion = cbtQuestions[activeQuestionIdx] || cbtQuestions[0];
   const populatedCount = useMemo(
@@ -531,19 +651,27 @@ export default function BootcampManagement() {
                 Bootcamp Operations
               </span>
               <span className="text-xs text-white/75 font-medium">
-                Mon–Thu Free Classes & Unlisted 1-Day CBTs
+                Live Group Classes & Unlisted 1-Day CBTs
               </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
               Bootcamp Command Center
             </h1>
             <p className="text-xs sm:text-sm text-gray-300 mt-1 max-w-2xl">
-              Share the Monday–Thursday Maths & English class links directly from here, publish 1-day 20+ question CBTs, and manage participant access PINs.
+              Manage Bootcamp subjects, share paid group class join links, publish 1-day 20+ question CBTs, and manage participant access PINs.
             </p>
           </div>
 
           {!isReadOnly && (
             <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={openAddSubjectModal}
+                className="px-4 py-3 bg-white/10 hover:bg-white/20 border border-white/20 text-white rounded-2xl text-xs font-extrabold uppercase tracking-wider flex items-center gap-2 transition-all"
+              >
+                <Icon icon="lucide:book-plus" className="w-4 h-4 text-[#BB9E7F]" />
+                Add Subject
+              </button>
               <button
                 type="button"
                 onClick={() => setShowClassModal(true)}
@@ -564,131 +692,191 @@ export default function BootcampManagement() {
           )}
         </div>
 
-        {/* ── TOP SECTION: MON-THU LIVE BOOTCAMP CLASSES ─────────────────────── */}
+        {/* ── TOP SECTION: DYNAMIC BOOTCAMP SUBJECTS & LIVE CLASS CARDS ─────── */}
         <section className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <h2 className="text-lg font-black text-[#09314F] dark:text-white flex items-center gap-2">
                 <Icon icon="lucide:video" className="w-5 h-5 text-[#E83831]" />
-                Weekly Bootcamp Classes (Monday – Thursday)
+                Bootcamp Subjects & Live Classes ({bootcampClassCards.length})
               </h2>
               <p className="text-xs text-gray-500 dark:text-gray-400">
-                Linked directly to your active group Master Classes (private 1-on-1 classes are excluded). Check attendance in Zoom Pro Reports.
+                Linked directly to active group Master Classes by subject (private 1-on-1 classes are excluded). Check attendance in Zoom Pro Reports.
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={fetchClasses}
-              className="self-start sm:self-auto px-3.5 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-xs font-bold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 flex items-center gap-1.5"
-            >
-              <Icon icon="lucide:refresh-cw" className={`w-3.5 h-3.5 ${classesLoading ? "animate-spin" : ""}`} />
-              Refresh Classes
-            </button>
+            <div className="flex items-center gap-2 self-start sm:self-auto">
+              {!isReadOnly && (
+                <button
+                  type="button"
+                  onClick={openAddSubjectModal}
+                  className="px-3.5 py-2 bg-[#09314F] dark:bg-[#195382] hover:bg-[#124b78] dark:hover:bg-[#21669e] text-white rounded-xl text-xs font-bold flex items-center gap-1.5"
+                >
+                  <Icon icon="lucide:plus" className="w-3.5 h-3.5" />
+                  Add Subject
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  fetchBootcampSubjects();
+                  fetchClasses();
+                }}
+                className="px-3.5 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-xs font-bold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 flex items-center gap-1.5"
+              >
+                <Icon icon="lucide:refresh-cw" className={`w-3.5 h-3.5 ${classesLoading || subjectsLoading ? "animate-spin" : ""}`} />
+                Refresh Classes
+              </button>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-            {bootcampClassCards.map(({ track, summary }) => (
-              <div
-                key={track.key}
-                className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden flex flex-col justify-between"
-              >
-                <div>
-                  <div className={`bg-gradient-to-r ${track.accent} p-4 text-white flex items-center justify-between`}>
-                    <div>
-                      <span className="text-[10px] font-black uppercase tracking-widest text-white/80">
-                        {track.day}
-                      </span>
-                      <h3 className="text-base font-black leading-tight mt-0.5">{track.label}</h3>
+          {subjectsLoading ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+              {[1, 2, 3, 4].map((i) => (
+                <div
+                  key={i}
+                  className="h-56 bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 animate-pulse"
+                />
+              ))}
+            </div>
+          ) : bootcampClassCards.length === 0 ? (
+            <div className="bg-white dark:bg-gray-900 rounded-3xl border-2 border-dashed border-gray-200 dark:border-gray-800 p-10 text-center">
+              <Icon icon="lucide:book-open" className="w-10 h-10 text-gray-300 dark:text-gray-600 mx-auto mb-2.5" />
+              <h3 className="text-sm font-black text-gray-800 dark:text-white">
+                No Bootcamp Subjects Added Yet
+              </h3>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 max-w-md mx-auto">
+                Add any subject from your platform curriculum to link its live class join link and organize Bootcamp CBTs.
+              </p>
+              {!isReadOnly && (
+                <button
+                  type="button"
+                  onClick={openAddSubjectModal}
+                  className="mt-4 px-5 py-2.5 bg-[#09314F] dark:bg-[#195382] text-white rounded-xl text-xs font-black uppercase tracking-wider"
+                >
+                  Add First Bootcamp Subject
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+              {bootcampClassCards.map(({ bcSub, accent, summary }) => (
+                <div
+                  key={bcSub.id}
+                  className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden flex flex-col justify-between"
+                >
+                  <div>
+                    <div className={`bg-gradient-to-r ${accent} p-4 text-white flex items-start justify-between gap-2`}>
+                      <div className="min-w-0">
+                        <span className="text-[10px] font-black uppercase tracking-widest text-white/80 block">
+                          {formatDayLabel(bcSub.day_of_week)}
+                        </span>
+                        <h3 className="text-base font-black leading-tight mt-0.5 truncate" title={bcSub.label}>
+                          {bcSub.label}
+                        </h3>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="px-2 py-1 rounded-lg bg-white/15 text-[10px] font-black uppercase">
+                          {bcSub.exam_tag}
+                        </span>
+                        {!isReadOnly && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveBootcampSubject(bcSub)}
+                            className="p-1.5 rounded-lg bg-black/20 hover:bg-rose-600 text-white/85 hover:text-white transition-colors"
+                            title={`Remove ${bcSub.label} from Bootcamp`}
+                            aria-label={`Remove ${bcSub.label}`}
+                          >
+                            <Icon icon="lucide:trash-2" className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </div>
-                    <span className="px-2.5 py-1 rounded-lg bg-white/15 text-[10px] font-black uppercase">
-                      {track.examTag}
-                    </span>
+
+                    <div className="p-4 space-y-3">
+                      {classesLoading ? (
+                        <div className="h-20 rounded-xl bg-gray-100 dark:bg-gray-800 animate-pulse" />
+                      ) : summary ? (
+                        <>
+                          <div>
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                              Class Title
+                            </p>
+                            <p className="text-sm font-bold text-gray-900 dark:text-white truncate">
+                              {summary.title}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-2 text-xs text-gray-700 dark:text-gray-200 bg-gray-50 dark:bg-gray-800/70 px-3 py-2 rounded-xl border border-gray-100 dark:border-gray-700">
+                            <Icon icon="lucide:user-check" className="w-4 h-4 text-[#09314F] dark:text-[#BB9E7F] shrink-0" />
+                            <div className="min-w-0">
+                              <span className="text-[10px] text-gray-400 block leading-none">Tutor</span>
+                              <span className="font-extrabold truncate block">{summary.tutorName}</span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+                            <Icon icon="lucide:clock" className="w-4 h-4 text-emerald-500 shrink-0" />
+                            <span className="font-semibold truncate">{summary.scheduleText}</span>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="py-4 text-center bg-gray-50 dark:bg-gray-800/50 rounded-2xl border border-dashed border-gray-200 dark:border-gray-700">
+                          <p className="text-xs font-bold text-gray-500 dark:text-gray-400">
+                            No matching class found
+                          </p>
+                          <p className="text-[11px] text-gray-400 mt-0.5 px-2">
+                            Schedule a {bcSub.label} group class in Master Classes to populate this slot.
+                          </p>
+                        </div>
+                      )}
+                    </div>
                   </div>
 
-                  <div className="p-4 space-y-3">
-                    {classesLoading ? (
-                      <div className="h-20 rounded-xl bg-gray-100 dark:bg-gray-800 animate-pulse" />
-                    ) : summary ? (
-                      <>
-                        <div>
-                          <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
-                            Class Title
-                          </p>
-                          <p className="text-sm font-bold text-gray-900 dark:text-white truncate">
-                            {summary.title}
-                          </p>
-                        </div>
-
-                        <div className="flex items-center gap-2 text-xs text-gray-700 dark:text-gray-200 bg-gray-50 dark:bg-gray-800/70 px-3 py-2 rounded-xl border border-gray-100 dark:border-gray-700">
-                          <Icon icon="lucide:user-check" className="w-4 h-4 text-[#09314F] dark:text-[#BB9E7F] shrink-0" />
-                          <div className="min-w-0">
-                            <span className="text-[10px] text-gray-400 block leading-none">Tutor</span>
-                            <span className="font-extrabold truncate block">{summary.tutorName}</span>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
-                          <Icon icon="lucide:clock" className="w-4 h-4 text-emerald-500 shrink-0" />
-                          <span className="font-semibold truncate">{summary.scheduleText}</span>
-                        </div>
-                      </>
+                  <div className="px-4 pb-4 pt-2 border-t border-gray-100 dark:border-gray-800 space-y-2">
+                    {summary?.joinLink ? (
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            copyText(
+                              summary.joinLink,
+                              `class-${bcSub.id}`,
+                              `${bcSub.label} class link copied!`
+                            )
+                          }
+                          className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all ${
+                            copiedId === `class-${bcSub.id}`
+                              ? "bg-emerald-600 text-white"
+                              : "bg-[#09314F] hover:bg-[#124b78] dark:bg-[#195382] dark:hover:bg-[#21669e] text-white"
+                          }`}
+                        >
+                          <Icon
+                            icon={copiedId === `class-${bcSub.id}` ? "lucide:check" : "lucide:copy"}
+                            className="w-4 h-4"
+                          />
+                          {copiedId === `class-${bcSub.id}` ? "Copied!" : "Copy Class Link"}
+                        </button>
+                        <a
+                          href={summary.joinLink}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="p-2.5 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+                          title="Open meeting link"
+                        >
+                          <Icon icon="lucide:external-link" className="w-4 h-4" />
+                        </a>
+                      </div>
                     ) : (
-                      <div className="py-4 text-center bg-gray-50 dark:bg-gray-800/50 rounded-2xl border border-dashed border-gray-200 dark:border-gray-700">
-                        <p className="text-xs font-bold text-gray-500 dark:text-gray-400">
-                          No matching class found
-                        </p>
-                        <p className="text-[11px] text-gray-400 mt-0.5 px-2">
-                          Schedule a {track.label} class in Master Classes to populate this slot.
-                        </p>
+                      <div className="text-center py-2 text-[11px] font-bold text-gray-400 bg-gray-50 dark:bg-gray-800/40 rounded-xl">
+                        No Zoom/Meet link set yet
                       </div>
                     )}
                   </div>
                 </div>
-
-                <div className="px-4 pb-4 pt-2 border-t border-gray-100 dark:border-gray-800 space-y-2">
-                  {summary?.joinLink ? (
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          copyText(
-                            summary.joinLink,
-                            `class-${track.key}`,
-                            `${track.label} class link copied!`
-                          )
-                        }
-                        className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all ${
-                          copiedId === `class-${track.key}`
-                            ? "bg-emerald-600 text-white"
-                            : "bg-[#09314F] hover:bg-[#124b78] dark:bg-[#195382] dark:hover:bg-[#21669e] text-white"
-                        }`}
-                      >
-                        <Icon
-                          icon={copiedId === `class-${track.key}` ? "lucide:check" : "lucide:copy"}
-                          className="w-4 h-4"
-                        />
-                        {copiedId === `class-${track.key}` ? "Copied!" : "Copy Class Link"}
-                      </button>
-                      <a
-                        href={summary.joinLink}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="p-2.5 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
-                        title="Open meeting link"
-                      >
-                        <Icon icon="lucide:external-link" className="w-4 h-4" />
-                      </a>
-                    </div>
-                  ) : (
-                    <div className="text-center py-2 text-[11px] font-bold text-gray-400 bg-gray-50 dark:bg-gray-800/40 rounded-xl">
-                      No Zoom/Meet link set yet
-                    </div>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </section>
 
         {/* ── SECTION TABS: CBTs vs PARTICIPANTS ─────────────────────────────── */}
@@ -725,27 +913,27 @@ export default function BootcampManagement() {
               <div className="flex items-center gap-1.5 flex-wrap">
                 <button
                   type="button"
-                  onClick={() => setActiveTrackFilter("all")}
+                  onClick={() => setActiveSubjectFilter("all")}
                   className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
-                    activeTrackFilter === "all"
+                    activeSubjectFilter === "all"
                       ? "bg-[#BB9E7F] text-[#09314F]"
                       : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700"
                   }`}
                 >
                   All Subjects
                 </button>
-                {BOOTCAMP_TRACKS.map((t) => (
+                {filterSubjects.map((sub) => (
                   <button
-                    key={t.key}
+                    key={sub.subject_id}
                     type="button"
-                    onClick={() => setActiveTrackFilter(t.key)}
+                    onClick={() => setActiveSubjectFilter(String(sub.subject_id))}
                     className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
-                      activeTrackFilter === t.key
+                      String(activeSubjectFilter) === String(sub.subject_id)
                         ? "bg-[#BB9E7F] text-[#09314F]"
                         : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700"
                     }`}
                   >
-                    {t.shortLabel}
+                    {sub.label}
                   </button>
                 ))}
               </div>
@@ -787,7 +975,9 @@ export default function BootcampManagement() {
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
                   {filteredCbts.map((cbt) => {
                     const publicUrl = getPublicCbtUrl(cbt.access_token);
-                    const trackMeta = BOOTCAMP_TRACKS.find((t) => t.key === cbt.subject_track);
+                    const subMeta = filterSubjects.find(
+                      (s) => String(s.subject_id) === String(cbt.subject_id)
+                    );
 
                     return (
                       <div
@@ -800,7 +990,7 @@ export default function BootcampManagement() {
                               <div className="flex items-center gap-2 flex-wrap mb-1.5">
                                 <span
                                   className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase border ${
-                                    trackMeta?.badgeBg || "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700"
+                                    subMeta?.badgeBg || "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700"
                                   }`}
                                 >
                                   {cbt.subject_label}
@@ -815,7 +1005,7 @@ export default function BootcampManagement() {
                                   {cbt.is_open ? "Live Link" : "Paused / Closed"}
                                 </span>
                                 <span className="text-[11px] font-bold text-gray-500 dark:text-gray-400">
-                                  CBT Date: {cbt.cbt_date || cbt.week_start_date}
+                                  Exam Date: {cbt.exam_date || cbt.cbt_date}
                                   {(cbt.starts_at || cbt.expires_at) &&
                                     ` (${cbt.starts_at ? formatLagosClockLabel(cbt.starts_at) : "Anytime"} – ${
                                       cbt.expires_at ? formatLagosClockLabel(cbt.expires_at) : "No expiry"
@@ -1103,32 +1293,49 @@ export default function BootcampManagement() {
 
                 <div>
                   <label className="block text-[10px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">
-                    Subject Track
+                    Subject
                   </label>
                   <select
-                    value={cbtForm.subject_track}
+                    required
+                    value={cbtForm.subject_id}
                     onChange={(e) =>
-                      setCbtForm((p) => ({ ...p, subject_track: e.target.value }))
+                      setCbtForm((p) => ({ ...p, subject_id: e.target.value }))
                     }
                     className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-sm font-bold text-gray-900 dark:text-white"
                   >
-                    {BOOTCAMP_TRACKS.map((t) => (
-                      <option key={t.key} value={t.key}>
-                        {t.label}
-                      </option>
-                    ))}
+                    {!cbtForm.subject_id && (
+                      <option value="">Select a subject...</option>
+                    )}
+                    {bootcampSubjects.length > 0 && (
+                      <optgroup label="Bootcamp Subjects">
+                        {bootcampSubjects.map((b) => (
+                          <option key={`bc-${b.subject_id}`} value={String(b.subject_id)}>
+                            {b.label}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    {availableSubjectsToAdd.length > 0 && (
+                      <optgroup label="Other Platform Subjects">
+                        {availableSubjectsToAdd.map((s) => (
+                          <option key={`plat-${s.id}`} value={String(s.id)}>
+                            {formatSubjectDisplayLabel(s)}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
                   </select>
                 </div>
 
                 <div>
                   <label className="block text-[10px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">
-                    CBT Date (1-Day Test)
+                    Exam Date (1-Day Test)
                   </label>
                   <input
                     type="date"
                     required
-                    value={cbtForm.cbt_date}
-                    onChange={(e) => handleCbtDateChange(e.target.value)}
+                    value={cbtForm.exam_date}
+                    onChange={(e) => handleExamDateChange(e.target.value)}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-sm font-bold text-gray-900 dark:text-white dark:[color-scheme:dark]"
                   />
                 </div>
@@ -1190,7 +1397,7 @@ export default function BootcampManagement() {
                 </div>
 
                 <p className="sm:col-span-2 lg:col-span-4 text-[11px] text-gray-500 dark:text-gray-400">
-                  Selecting a <strong>CBT Date</strong> automatically sets the open window to that single day (12:00 AM – 11:59 PM). Adjust times or clear <em>Closes At</em> if you prefer keeping the link open until paused manually.
+                  Selecting an <strong>Exam Date</strong> automatically sets the open window to that single day (12:00 AM – 11:59 PM). Adjust times or clear <em>Closes At</em> if you prefer keeping the link open until paused manually.
                 </p>
               </div>
 
@@ -1523,6 +1730,116 @@ export default function BootcampManagement() {
               )}
             </div>
           </div>
+        </div>
+      )}
+
+      {/* ── MODAL: ADD BOOTCAMP SUBJECT ────────────────────────────────────── */}
+      {addSubjectModalOpen && (
+        <div className="fixed inset-0 z-[150] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <form
+            onSubmit={handleAddBootcampSubject}
+            className="bg-white dark:bg-gray-900 rounded-3xl w-full max-w-md border border-gray-200 dark:border-gray-800 shadow-2xl overflow-hidden"
+          >
+            <div className="px-6 py-4 bg-[#09314F] text-white flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-black">Add Subject to Bootcamp</h3>
+                <p className="text-[11px] text-white/75">
+                  Links an active curriculum subject to Bootcamp live classes and CBTs.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAddSubjectModalOpen(false)}
+                className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white"
+              >
+                <Icon icon="lucide:x" className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4">
+              {availableSubjectsToAdd.length === 0 ? (
+                <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs font-semibold text-amber-800 dark:text-amber-200">
+                  All active subjects on the platform are already in Bootcamp. Create a new subject in Subjects Management first to add it here.
+                </div>
+              ) : (
+                <>
+                  <div>
+                    <label className="block text-[10px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">
+                      Platform Subject
+                    </label>
+                    <select
+                      required
+                      value={newSubjectForm.subject_id}
+                      onChange={(e) =>
+                        setNewSubjectForm((p) => ({ ...p, subject_id: e.target.value }))
+                      }
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-sm font-bold text-gray-900 dark:text-white"
+                    >
+                      {availableSubjectsToAdd.map((sub) => (
+                        <option key={sub.id} value={String(sub.id)}>
+                          {formatSubjectDisplayLabel(sub)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">
+                      Live Class Day (Optional)
+                    </label>
+                    <select
+                      value={newSubjectForm.day_of_week}
+                      onChange={(e) =>
+                        setNewSubjectForm((p) => ({ ...p, day_of_week: e.target.value }))
+                      }
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-sm font-bold text-gray-900 dark:text-white"
+                    >
+                      {DAY_OF_WEEK_OPTIONS.map((d) => (
+                        <option key={d.value || "flex"} value={d.value}>
+                          {d.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">
+                      Display Label (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={120}
+                      value={newSubjectForm.custom_label}
+                      onChange={(e) =>
+                        setNewSubjectForm((p) => ({ ...p, custom_label: e.target.value }))
+                      }
+                      placeholder="Leave blank to use Course — Subject automatically"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-xs font-bold text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
+                    />
+                  </div>
+                </>
+              )}
+
+              <div className="flex items-center justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setAddSubjectModalOpen(false)}
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
+                >
+                  Cancel
+                </button>
+                {availableSubjectsToAdd.length > 0 && (
+                  <button
+                    type="submit"
+                    disabled={addingSubject}
+                    className="px-5 py-2.5 bg-[#09314F] hover:bg-[#124b78] dark:bg-[#195382] dark:hover:bg-[#21669e] text-white rounded-xl text-xs font-black uppercase tracking-wider disabled:opacity-60"
+                  >
+                    {addingSubject ? "Adding..." : "Add Subject"}
+                  </button>
+                )}
+              </div>
+            </div>
+          </form>
         </div>
       )}
 

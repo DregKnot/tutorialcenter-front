@@ -1,5 +1,34 @@
 import { getLeadTutorName } from "./classStaffUtils";
 
+export const TRACK_ACCENTS = [
+  "from-[#09314F] to-[#1a4a75]",
+  "from-[#0F2843] to-[#235383]",
+  "from-[#7c2d12] to-[#E83831]",
+  "from-[#6b4f1d] to-[#C5A97A]",
+  "from-[#14532d] to-[#16a34a]",
+  "from-[#4c1d95] to-[#7c3aed]",
+];
+
+export const TRACK_BADGE_STYLES = [
+  "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800",
+  "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800",
+  "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800",
+  "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800",
+  "bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/50 dark:text-purple-300 dark:border-purple-800",
+  "bg-cyan-50 text-cyan-800 border-cyan-200 dark:bg-cyan-950/50 dark:text-cyan-300 dark:border-cyan-800",
+];
+
+export const DAY_OF_WEEK_OPTIONS = [
+  { value: "", label: "Flexible / Any Day" },
+  { value: "monday", label: "Monday" },
+  { value: "tuesday", label: "Tuesday" },
+  { value: "wednesday", label: "Wednesday" },
+  { value: "thursday", label: "Thursday" },
+  { value: "friday", label: "Friday" },
+  { value: "saturday", label: "Saturday" },
+  { value: "sunday", label: "Sunday" },
+];
+
 export const BOOTCAMP_TRACKS = [
   {
     key: "jamb_english",
@@ -10,8 +39,8 @@ export const BOOTCAMP_TRACKS = [
     examTag: "JAMB",
     subjectKeywords: ["use of english", "english"],
     courseKeywords: ["jamb", "utme"],
-    accent: "from-[#09314F] to-[#1a4a75]",
-    badgeBg: "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800",
+    accent: TRACK_ACCENTS[0],
+    badgeBg: TRACK_BADGE_STYLES[0],
   },
   {
     key: "olevel_english",
@@ -22,8 +51,8 @@ export const BOOTCAMP_TRACKS = [
     examTag: "O-LEVELS",
     subjectKeywords: ["english"],
     courseKeywords: ["o-level", "olevel", "waec", "neco", "gce"],
-    accent: "from-[#0F2843] to-[#235383]",
-    badgeBg: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800",
+    accent: TRACK_ACCENTS[1],
+    badgeBg: TRACK_BADGE_STYLES[1],
   },
   {
     key: "jamb_maths",
@@ -34,8 +63,8 @@ export const BOOTCAMP_TRACKS = [
     examTag: "JAMB",
     subjectKeywords: ["mathematics", "maths", "math"],
     courseKeywords: ["jamb", "utme"],
-    accent: "from-[#7c2d12] to-[#E83831]",
-    badgeBg: "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800",
+    accent: TRACK_ACCENTS[2],
+    badgeBg: TRACK_BADGE_STYLES[2],
   },
   {
     key: "olevel_maths",
@@ -46,19 +75,31 @@ export const BOOTCAMP_TRACKS = [
     examTag: "O-LEVELS",
     subjectKeywords: ["mathematics", "maths", "math"],
     courseKeywords: ["o-level", "olevel", "waec", "neco", "gce"],
-    accent: "from-[#6b4f1d] to-[#C5A97A]",
-    badgeBg: "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800",
+    accent: TRACK_ACCENTS[3],
+    badgeBg: TRACK_BADGE_STYLES[3],
   },
 ];
+
+export const formatSubjectDisplayLabel = (subject) => {
+  if (!subject) return "Subject";
+  const courseTitle = subject.courses?.[0]?.title;
+  return courseTitle ? `${courseTitle} — ${subject.name}` : subject.name || "Subject";
+};
+
+export const formatDayLabel = (dayKey) => {
+  if (!dayKey) return "Flexible Schedule";
+  const s = String(dayKey).trim().toLowerCase();
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
 
 export const isGroupMasterClass = (cls) => {
   if (!cls || typeof cls !== "object") return false;
   const isPrivate = Boolean(
     cls.is_private === true ||
-      cls.is_private === 1 ||
-      cls.is_private === "1" ||
-      cls.is_private === "true" ||
-      cls.private_student_id
+    cls.is_private === 1 ||
+    cls.is_private === "1" ||
+    cls.is_private === "true" ||
+    cls.private_student_id
   );
   if (isPrivate) return false;
   const status = String(cls.status || "active").toLowerCase().trim();
@@ -90,14 +131,17 @@ export const formatScheduleTime = (timeStr) => {
   return `${h12}:${(mRaw || "00").slice(0, 2)} ${ampm}`;
 };
 
-export const getTrackScheduleSummary = (cls, preferredDayKey) => {
+export const getTrackScheduleSummary = (cls, preferredDayKey = "") => {
   if (!cls || !Array.isArray(cls.schedules) || cls.schedules.length === 0) {
     return "Schedule pending";
   }
+  const dayNorm = String(preferredDayKey || "").toLowerCase().trim();
   const match =
-    cls.schedules.find(
-      (s) => String(s.day_of_week || "").toLowerCase().trim() === preferredDayKey
-    ) || cls.schedules[0];
+    (dayNorm &&
+      cls.schedules.find(
+        (s) => String(s.day_of_week || "").toLowerCase().trim() === dayNorm
+      )) ||
+    cls.schedules[0];
 
   const day = match.day_of_week
     ? match.day_of_week.charAt(0).toUpperCase() + match.day_of_week.slice(1)
@@ -108,39 +152,41 @@ export const getTrackScheduleSummary = (cls, preferredDayKey) => {
 };
 
 /**
- * Scores and picks the best matching non-private Master Class for a given Bootcamp track.
+ * Matches the best active group Master Class for a dynamic Bootcamp subject by exact subject_id.
  */
-export const matchClassForBootcampTrack = (classes, track, overrideClassId = null) => {
+export const matchClassForSubject = (classes, bootcampSubject) => {
   const eligible = (Array.isArray(classes) ? classes : []).filter(isGroupMasterClass);
-  if (overrideClassId) {
-    const manual = eligible.find((c) => String(c.id) === String(overrideClassId));
-    if (manual) return manual;
-  }
+  const targetSubId = bootcampSubject?.subject_id;
+  const dayKey = String(bootcampSubject?.day_of_week || "").toLowerCase().trim();
 
   let best = null;
   let bestScore = 0;
 
   for (const cls of eligible) {
-    const title = String(cls.title || "").toLowerCase();
-    const subjectName = String(cls.subject?.name || cls.subject_name || "").toLowerCase();
-    const courseTitle = String(
-      cls.course?.title || cls.course?.name || cls.subject?.courses?.map((c) => c.title).join(" ") || ""
-    ).toLowerCase();
-    const combinedText = `${title} ${subjectName} ${courseTitle}`;
+    const clsSubId = cls.subject_id ?? cls.subject?.id;
+    let score = 0;
 
-    const matchesSubject = track.subjectKeywords.some((kw) => combinedText.includes(kw));
-    if (!matchesSubject) continue;
+    if (targetSubId && clsSubId && String(clsSubId) === String(targetSubId)) {
+      score += 20;
+    } else if (Array.isArray(bootcampSubject?.subjectKeywords)) {
+      const title = String(cls.title || "").toLowerCase();
+      const subjectName = String(cls.subject?.name || cls.subject_name || "").toLowerCase();
+      const courseTitle = String(
+        cls.course?.title || cls.course?.name || cls.subject?.courses?.map((c) => c.title).join(" ") || ""
+      ).toLowerCase();
+      const combinedText = `${title} ${subjectName} ${courseTitle}`;
+      const subOk = bootcampSubject.subjectKeywords.some((kw) => combinedText.includes(kw));
+      const courseOk = (bootcampSubject.courseKeywords || []).some((kw) => combinedText.includes(kw));
+      if (subOk && courseOk) score += 10;
+    }
 
-    const matchesCourse = track.courseKeywords.some((kw) => combinedText.includes(kw));
-    if (!matchesCourse) continue;
+    if (score === 0) continue;
 
-    let score = 10;
-    if (title.includes("bootcamp")) score += 8;
+    if (String(cls.title || "").toLowerCase().includes("bootcamp")) score += 8;
     if (
+      dayKey &&
       Array.isArray(cls.schedules) &&
-      cls.schedules.some(
-        (s) => String(s.day_of_week || "").toLowerCase().trim() === track.dayKey
-      )
+      cls.schedules.some((s) => String(s.day_of_week || "").toLowerCase().trim() === dayKey)
     ) {
       score += 5;
     }
@@ -155,17 +201,75 @@ export const matchClassForBootcampTrack = (classes, track, overrideClassId = nul
   return best;
 };
 
-export const getBootcampCardSummary = (cls, track) => {
+/**
+ * Backwards-compatible wrapper for legacy track keyword tests.
+ */
+export const matchClassForBootcampTrack = (classes, track, overrideClassId = null) => {
+  const eligible = (Array.isArray(classes) ? classes : []).filter(isGroupMasterClass);
+  if (overrideClassId) {
+    const manual = eligible.find((c) => String(c.id) === String(overrideClassId));
+    if (manual) return manual;
+  }
+  return matchClassForSubject(eligible, track);
+};
+
+export const getBootcampCardSummary = (cls, subjectOrTrack) => {
   if (!cls) return null;
+  const preferredDay = subjectOrTrack?.day_of_week ?? subjectOrTrack?.dayKey ?? "";
   return {
     id: cls.id,
-    title: cls.title || track.label,
+    title: cls.title || subjectOrTrack?.label || "Master Class",
     tutorName: getLeadTutorName(cls, "Unassigned Tutor"),
-    scheduleText: getTrackScheduleSummary(cls, track.dayKey),
+    scheduleText: getTrackScheduleSummary(cls, preferredDay),
     joinLink: extractClassJoinLink(cls),
     status: cls.status || "active",
     raw: cls,
   };
+};
+
+/**
+ * Validates populated questions client-side so empty option slots can't leave an invalid correct_option key.
+ */
+export const validateCbtQuestionsBeforeSave = (questions) => {
+  const populated = (Array.isArray(questions) ? questions : []).filter(
+    (q) =>
+      String(q.question_text || "").trim() !== "" ||
+      (Array.isArray(q.options) && q.options.some((opt) => String(opt.text || "").trim() !== ""))
+  );
+
+  if (populated.length === 0) {
+    return { valid: false, error: "Please fill in at least 1 question before saving.", questions: [] };
+  }
+
+  const sanitized = [];
+  for (let i = 0; i < populated.length; i++) {
+    const q = populated[i];
+    if (!String(q.question_text || "").trim()) {
+      return { valid: false, error: `Question #${i + 1} is missing question text.`, questions: [] };
+    }
+    const filledOpts = (q.options || []).filter((o) => String(o.text || "").trim() !== "");
+    if (filledOpts.length < 2) {
+      return { valid: false, error: `Question #${i + 1} needs at least 2 answer options.`, questions: [] };
+    }
+    const correctKey = String(q.correct_option || "").toUpperCase().trim();
+    const hasMatchingCorrect = filledOpts.some(
+      (o) => String(o.key || "").toUpperCase().trim() === correctKey
+    );
+    if (!hasMatchingCorrect) {
+      return {
+        valid: false,
+        error: `Question #${i + 1}'s marked correct option (${correctKey || "?"}) has no answer text.`,
+        questions: [],
+      };
+    }
+    sanitized.push({
+      ...q,
+      correct_option: correctKey,
+      options: filledOpts,
+    });
+  }
+
+  return { valid: true, error: "", questions: sanitized };
 };
 
 /**
@@ -199,7 +303,7 @@ export const getCurrentWeekMondayYMD = () => {
   const lagosNow = new Date(
     new Date().toLocaleString("en-US", { timeZone: "Africa/Lagos" })
   );
-  const day = lagosNow.getDay(); // 0=Sun, 1=Mon, ...
+  const day = lagosNow.getDay();
   const diffToMonday = (day + 6) % 7;
   lagosNow.setDate(lagosNow.getDate() - diffToMonday);
   const y = lagosNow.getFullYear();

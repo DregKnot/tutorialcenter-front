@@ -29,6 +29,7 @@ jest.mock("axios", () => ({
   },
   get: jest.fn(),
   post: jest.fn(),
+  delete: jest.fn(),
 }));
 
 import BootcampManagement from "./BootcampManagement";
@@ -41,12 +42,40 @@ describe("BootcampManagement", () => {
     localStorage.setItem("staff_role", "admin");
 
     axios.get.mockImplementation((url) => {
+      if (url.includes("/api/admin/bootcamp/subjects")) {
+        return Promise.resolve({
+          data: {
+            success: true,
+            data: [
+              {
+                id: 1,
+                subject_id: 1,
+                day_of_week: "monday",
+                label: "JAMB Use of English",
+                exam_tag: "JAMB",
+                subject: { id: 1, name: "Use of English", courses: [{ id: 1, title: "JAMB" }] },
+              },
+            ],
+          },
+        });
+      }
+      if (url.includes("/api/subjects")) {
+        return Promise.resolve({
+          data: {
+            subjects: [
+              { id: 1, name: "Use of English", courses: [{ id: 1, title: "JAMB" }] },
+              { id: 9, name: "Chemistry", courses: [{ id: 2, title: "WAEC" }] },
+            ],
+          },
+        });
+      }
       if (url.includes("/api/admin/classes/all")) {
         return Promise.resolve({
           data: {
             classes: [
               {
                 id: 1,
+                subject_id: 1,
                 title: "JAMB - Use of English",
                 is_private: false,
                 status: "active",
@@ -59,6 +88,7 @@ describe("BootcampManagement", () => {
               },
               {
                 id: 99,
+                subject_id: 1,
                 title: "JAMB - Use of English (1-on-1)",
                 is_private: true,
                 status: "active",
@@ -74,10 +104,10 @@ describe("BootcampManagement", () => {
             data: [
               {
                 id: 10,
-                title: "Week 1 - JAMB Use of English",
-                subject_track: "jamb_english",
+                subject_id: 1,
+                title: "CBT 1 - JAMB Use of English",
                 subject_label: "JAMB Use of English",
-                week_start_date: "2026-11-23",
+                exam_date: "2026-11-30",
                 access_token: "abc123token",
                 duration_minutes: 20,
                 is_active: true,
@@ -93,15 +123,14 @@ describe("BootcampManagement", () => {
     });
   });
 
-  test("renders Mon-Thu tracks with resolved lead tutor and CBT card", async () => {
+  test("renders dynamic Bootcamp subjects with resolved lead tutor and CBT card", async () => {
     render(<BootcampManagement />);
 
     expect(await screen.findByText("Bootcamp Command Center")).toBeInTheDocument();
     expect(await screen.findByText("Blessing Adeyemi")).toBeInTheDocument();
     expect(screen.queryByText("Olugbenga Raymond")).not.toBeInTheDocument();
-    expect(screen.queryByText("Switch Class")).not.toBeInTheDocument();
-    expect(screen.queryByText("Edit Class")).not.toBeInTheDocument();
-    expect(screen.getByText("Week 1 - JAMB Use of English")).toBeInTheDocument();
+    expect(screen.getByText("CBT 1 - JAMB Use of English")).toBeInTheDocument();
+    expect(screen.getByText(/Exam Date: 2026-11-30/i)).toBeInTheDocument();
     expect(screen.getByText("Create Bootcamp CBT")).toBeInTheDocument();
   });
 
@@ -112,18 +141,42 @@ describe("BootcampManagement", () => {
 
     expect(await screen.findByText("Blessing Adeyemi")).toBeInTheDocument();
     expect(screen.queryByText("Create Bootcamp CBT")).not.toBeInTheDocument();
+    expect(screen.queryByText("Add Subject")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Remove JAMB Use of English/i)).not.toBeInTheDocument();
     expect(screen.queryByText("Edit Questions")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Copy Class Link/i })).toBeInTheDocument();
   });
 
-  test("opens Create Bootcamp CBT modal with 20 slots and auto-sets 1-day open/close window", async () => {
+  test("admin can add a new platform subject via Add Subject modal", async () => {
+    axios.post.mockResolvedValueOnce({ data: { success: true, data: { id: 2 } } });
+
     render(<BootcampManagement />);
 
-    const createBtn = await screen.findByRole("button", { name: /Create Bootcamp CBT/i });
+    expect(await screen.findByText("Blessing Adeyemi")).toBeInTheDocument();
+    const addButtons = screen.getAllByRole("button", { name: /Add Subject/i });
+    fireEvent.click(addButtons[0]);
+
+    expect(await screen.findByText(/Add Subject to Bootcamp/i)).toBeInTheDocument();
+    const allAddBtns = screen.getAllByRole("button", { name: /^Add Subject$/i });
+    fireEvent.click(allAddBtns[allAddBtns.length - 1]);
+
+    await screen.findByText(/Subject added to Bootcamp/i);
+    expect(axios.post).toHaveBeenCalledWith(
+      expect.stringContaining("/api/admin/bootcamp/subjects"),
+      expect.objectContaining({ subject_id: 9 }),
+      expect.any(Object)
+    );
+  });
+
+  test("opens Create Bootcamp CBT modal, auto-sets 1-day window, and posts exam_date + subject_id", async () => {
+    render(<BootcampManagement />);
+
+    expect(await screen.findByText("Blessing Adeyemi")).toBeInTheDocument();
+    const createBtn = screen.getByRole("button", { name: /Create Bootcamp CBT/i });
     fireEvent.click(createBtn);
 
     expect(await screen.findByText(/20 Slots/i)).toBeInTheDocument();
-    expect(screen.getByText(/CBT Date \(1-Day Test\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Exam Date \(1-Day Test\)/i)).toBeInTheDocument();
 
     const dateInput = document.querySelector('input[type="date"]');
     fireEvent.change(dateInput, { target: { value: "2026-12-05" } });
@@ -151,6 +204,8 @@ describe("BootcampManagement", () => {
     const postedPayload = axios.post.mock.calls.find(([url]) =>
       url.includes("/api/admin/bootcamp/cbts")
     )?.[1];
+    expect(postedPayload.subject_id).toBe(1);
+    expect(postedPayload.exam_date).toBe("2026-12-05");
     expect(postedPayload.starts_at).toBe("2026-12-05T14:31:00+01:00");
     expect(postedPayload.expires_at).toBe("2026-12-05T15:00:00+01:00");
   });

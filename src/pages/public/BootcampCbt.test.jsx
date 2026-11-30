@@ -40,9 +40,9 @@ describe("BootcampCbt public page", () => {
         data: {
           id: 5,
           title: "Week 2 - JAMB Mathematics",
-          subject_track: "jamb_maths",
+          subject_id: 2,
           subject_label: "JAMB Mathematics",
-          week_start_date: "2026-11-23",
+          exam_date: "2026-11-30",
           duration_minutes: 20,
           questions_count: 20,
           is_open: true,

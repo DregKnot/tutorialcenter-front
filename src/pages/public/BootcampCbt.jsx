@@ -586,16 +586,16 @@ export default function BootcampCbt() {
             <div className="bg-gradient-to-br from-[#0F2843] to-[#163b61] border border-white/15 rounded-3xl p-6 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-5">
               <div>
                 <span className="text-[10px] font-black uppercase tracking-widest text-[#BB9E7F]">
-                  {cbt.subject_label} • {cbt.cbt_date || cbt.week_start_date}
+                  {cbt.subject_label} • {cbt.exam_date || cbt.cbt_date}
                 </span>
                 <h2 className="text-xl sm:text-2xl font-black mt-1">
                   Welcome, {participant?.full_name}
                 </h2>
                 <p className="text-xs text-gray-300 mt-1">
                   {attempt?.is_completed
-                    ? `You completed this CBT with ${attempt.score} / ${attempt.total_questions} points in ${formatDurationClock(attempt.time_taken_seconds)}. Come back for next week's new exam!`
+                    ? `You completed this CBT with ${attempt.score} / ${attempt.total_questions} points in ${formatDurationClock(attempt.time_taken_seconds)}. Come back for the next scheduled exam!`
                     : alreadyTakenToday
-                    ? `You have already taken and submitted an exam today${todayAttempt?.title ? ` (${todayAttempt.title}: ${todayAttempt.score}/${todayAttempt.total_questions} pts)` : ""}. You cannot take another exam until next week's new exam.`
+                    ? `You have already taken and submitted an exam today${todayAttempt?.title ? ` (${todayAttempt.title}: ${todayAttempt.score}/${todayAttempt.total_questions} pts)` : ""}. You cannot take another exam until the next scheduled exam.`
                     : cbt.is_open
                     ? `${cbt.questions_count} questions • ${cbt.duration_minutes} minutes • 1 point per correct answer.`
                     : cbt.closed_reason === "not_started" && cbt.starts_at
