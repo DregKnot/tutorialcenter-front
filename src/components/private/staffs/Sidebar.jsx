@@ -27,7 +27,7 @@ import { useTheme } from "../../../context/ThemeContext";
 import logo from "../../../assets/images/tutorial_logo.webp";
 import collapselogo from "../../../assets/images/TC 1.webp";
 import { useStaffAuth } from "../../../context/StaffAuthContext";
-import { isCsa, isReadOnlyStaff } from "../../../utils/roleUtils";
+import { isAdvisorStaff, isCsa, isReadOnlyStaff } from "../../../utils/roleUtils";
 
 
 const adminNavSections = [
@@ -359,7 +359,7 @@ export default function StaffSidebar({ collapsed, setCollapsed, isOpen, onClose 
     if (isReadOnlyStaff(roleLower)) return cooNavSections;
     if (roleLower === "tutor") return tutorNavSections;
     if (roleLower === "moderator") return moderatorNavSections;
-    if (roleLower === "course advisor" || roleLower === "advisor") return courseAdvisorNavSections;
+    if (isAdvisorStaff(roleLower)) return courseAdvisorNavSections;
     return adminNavSections;
   };
 
