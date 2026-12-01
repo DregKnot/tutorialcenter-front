@@ -27,7 +27,7 @@ import { useTheme } from "../../../context/ThemeContext";
 import logo from "../../../assets/images/tutorial_logo.webp";
 import collapselogo from "../../../assets/images/TC 1.webp";
 import { useStaffAuth } from "../../../context/StaffAuthContext";
-import { isCsa, isReadOnlyStaff } from "../../../utils/roleUtils";
+import { isAdvisorStaff, isCsa, isReadOnlyStaff } from "../../../utils/roleUtils";
 
 
 const adminNavSections = [
@@ -53,6 +53,7 @@ const adminNavSections = [
     icon: AcademicCapIcon,
     items: [
       { label: "Master Class", icon: AcademicCapIcon, destination: "/staffs/master-class" },
+      { label: "Bootcamp", icon: AcademicCapIcon, destination: "/staffs/bootcamp" },
       { label: "Student Schedule", icon: CalendarDaysIcon, destination: "/staffs/student-schedule" },
       { label: "Calendar", icon: CalendarDaysIcon, destination: "/staffs/calendar" },
       { label: "Video Vault", icon: PlayCircleIcon, destination: "/staffs/recorded-classes" },
@@ -107,6 +108,7 @@ const cooNavSections = [
     icon: AcademicCapIcon,
     items: [
       { label: "Master Class", icon: AcademicCapIcon, destination: "/staffs/master-class" },
+      { label: "Bootcamp", icon: AcademicCapIcon, destination: "/staffs/bootcamp" },
       { label: "Student Schedule", icon: CalendarDaysIcon, destination: "/staffs/student-schedule" },
       { label: "Calendar", icon: CalendarDaysIcon, destination: "/staffs/calendar" },
       { label: "Video Vault", icon: PlayCircleIcon, destination: "/staffs/recorded-classes" },
@@ -161,6 +163,7 @@ const csaNavSections = [
     icon: AcademicCapIcon,
     items: [
       { label: "Master Class", icon: AcademicCapIcon, destination: "/staffs/master-class" },
+      { label: "Bootcamp", icon: AcademicCapIcon, destination: "/staffs/bootcamp" },
       { label: "Student Schedule", icon: CalendarDaysIcon, destination: "/staffs/student-schedule" },
       { label: "Calendar", icon: CalendarDaysIcon, destination: "/staffs/calendar" },
       { label: "Video Vault", icon: PlayCircleIcon, destination: "/staffs/recorded-classes" },
@@ -214,7 +217,7 @@ const tutorNavSections = [
     items: [
       { label: "Student Leaderboard", icon: TrophyIcon, destination: "/staffs/leaderboard" },
       { label: "Assessment", icon: ClipboardDocumentListIcon, destination: "/staffs/tutor/assessments" },
-      { label: "Exams", icon: ClipboardDocumentCheckIcon },
+      { label: "Past Questions", icon: ClipboardDocumentCheckIcon, destination: "/staffs/tutor/exams" },
       { label: "Settings", icon: Cog6ToothIcon },
     ],
   },
@@ -356,7 +359,7 @@ export default function StaffSidebar({ collapsed, setCollapsed, isOpen, onClose 
     if (isReadOnlyStaff(roleLower)) return cooNavSections;
     if (roleLower === "tutor") return tutorNavSections;
     if (roleLower === "moderator") return moderatorNavSections;
-    if (roleLower === "course advisor" || roleLower === "advisor") return courseAdvisorNavSections;
+    if (isAdvisorStaff(roleLower)) return courseAdvisorNavSections;
     return adminNavSections;
   };
 

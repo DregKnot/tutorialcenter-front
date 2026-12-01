@@ -112,7 +112,10 @@ const CooDashboard = lazy(() => import("./pages/staffs/coo/CooDashboard.jsx"));
 const BlogManagement = lazy(() => import("./pages/staffs/admin/BlogManagement.jsx"));
 const AuditLog = lazy(() => import("./pages/staffs/admin/AuditLog.jsx"));
 const AdminCalendar = lazy(() => import("./pages/staffs/admin/AdminCalendar.jsx"));
-const BadgeDemo = lazy(() => import("./pages/public/BadgeDemo.jsx"));
+const BadgeDemo =
+  process.env.NODE_ENV === "development"
+    ? lazy(() => import("./pages/public/BadgeDemo.jsx"))
+    : null;
 const StudentCourses = lazy(() => import("./pages/Students/courses/StudentCourses.jsx"));
 const SubjectCurriculum = lazy(() => import("./pages/Students/courses/SubjectCurriculum.jsx"));
 const LessonPlayer = lazy(() => import("./pages/Students/courses/LessonPlayer.jsx"));
@@ -125,6 +128,9 @@ const StudentSurvey = lazy(() => import("./pages/Students/StudentSurvey.jsx"));
 const AdminSurveyAnalytics = lazy(() => import("./pages/staffs/admin/AdminSurveyAnalytics.jsx"));
 const AdminSubjectModules = lazy(() => import("./pages/staffs/admin/AdminSubjectModules.jsx"));
 const ModelCreation = lazy(() => import("./pages/staffs/admin/ModelCreation.jsx"));
+const BootcampManagement = lazy(() => import("./pages/staffs/admin/BootcampManagement.jsx"));
+const BootcampCbt = lazy(() => import("./pages/public/BootcampCbt.jsx"));
+const BootcampClassGate = lazy(() => import("./pages/public/BootcampClassGate.jsx"));
 
 function App() {
   const { isSplashing: isUserSplashing } = useAuth();
@@ -161,9 +167,11 @@ function App() {
             {/* Public Routes */}
             <Route path="/" element={<Home />} />
             <Route path="/cognitive-test" element={<CognitiveTest />} />
+            <Route path="/bootcamp/cbt/:token" element={<BootcampCbt />} />
+            <Route path="/bootcamp/class/:token" element={<BootcampClassGate />} />
             <Route path="/guardian/login" element={<GuardianLogin />} />
             <Route path="/login" element={<LoginSelection />} />
-            <Route path="/badge-demo" element={<BadgeDemo />} />
+            {BadgeDemo && <Route path="/badge-demo" element={<BadgeDemo />} />}
             <Route path="/about" element={<About />} />
             <Route path="/contact" element={<Contact />} />
             <Route path="/career" element={<Career />} />
@@ -270,6 +278,10 @@ function App() {
               <Route path="/staffs/tutor/master-class" element={<TutorMasterClass />} />
               <Route path="/staffs/tutor/calendar" element={<TutorCalendar />} />
               <Route path="/staffs/tutor/assessments" element={<TutorAssessments />} />
+              <Route path="/staffs/tutor/exams" element={<ExamManagement />} />
+              <Route path="/staffs/tutor/exams/:bodyId/subjects" element={<ExamSubjectList />} />
+              <Route path="/staffs/tutor/exams/:bodyId/subjects/:subjectId/years" element={<ExamYearList />} />
+              <Route path="/staffs/tutor/exams/:bodyId/subjects/:subjectId/years/:yearId/questions" element={<ExamQuestionList />} />
             </Route>
 
             {/* Course Advisor Routes (Advisors & Admin Staff) */}
@@ -309,6 +321,7 @@ function App() {
               <Route path="/staffs/master-class" element={<StaffMasterClassList />} />
               <Route path="/staffs/student-schedule" element={<StaffStudentSchedule />} />
               <Route path="/staffs/calendar" element={<AdminCalendar />} />
+              <Route path="/staffs/bootcamp" element={<BootcampManagement />} />
               <Route path="/staffs/manage-courses" element={<CoursesManagement />} />
               <Route path="/staffs/subject-modules" element={<AdminSubjectModules />} />
               <Route path="/staffs/lessons" element={<AdminSubjectModules />} />

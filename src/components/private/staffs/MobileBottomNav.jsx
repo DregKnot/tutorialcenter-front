@@ -12,7 +12,7 @@ import {
   CreditCardIcon,
 } from "@heroicons/react/24/outline";
 import { useStaffAuth } from "../../../context/StaffAuthContext";
-import { isReadOnlyStaff, isCsa } from "../../../utils/roleUtils";
+import { isAdvisorStaff, isReadOnlyStaff, isCsa } from "../../../utils/roleUtils";
 
 
 const adminTabs = [
@@ -108,7 +108,7 @@ export default function StaffMobileBottomNav() {
     if (isReadOnlyStaff(roleLower)) return cooTabs;
     if (roleLower === "tutor") return tutorTabs;
     if (roleLower === "moderator") return moderatorTabs;
-    if (roleLower === "course advisor" || roleLower === "advisor") return courseAdvisorTabs;
+    if (isAdvisorStaff(roleLower)) return courseAdvisorTabs;
     return adminTabs;
   };
 
