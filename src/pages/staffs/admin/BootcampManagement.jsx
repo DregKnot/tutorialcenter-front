@@ -730,54 +730,114 @@ export default function BootcampManagement() {
         </div>
       )}
 
-      <div className="max-w-[1550px] mx-auto p-4 sm:p-6 lg:p-8 space-y-8 text-gray-900 dark:text-gray-100">
-        {/* ── HEADER ────────────────────────────────────────────────────────── */}
-        <div className="bg-gradient-to-br from-[#09314F] via-[#0F2843] to-[#173f66] rounded-3xl p-6 sm:p-8 text-white shadow-xl border border-white/10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+      <div className="max-w-[1550px] mx-auto p-4 sm:p-6 lg:p-8 space-y-7 text-gray-900 dark:text-gray-100">
+        {/* ── HEADER (Light-first Tutorial Center Portal style + Dark mode) ── */}
+        <div className="bg-white dark:bg-[#09314F] rounded-[28px] p-6 sm:p-7 shadow-sm border border-gray-200/80 dark:border-white/10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div>
             <div className="flex items-center gap-2 mb-2">
-              <span className="px-3 py-1 bg-[#BB9E7F]/20 text-[#BB9E7F] border border-[#BB9E7F]/30 rounded-full text-[10px] font-black uppercase tracking-widest">
+              <span className="px-3 py-1 bg-[#09314F]/8 dark:bg-[#BB9E7F]/20 text-[#09314F] dark:text-[#BB9E7F] border border-[#09314F]/15 dark:border-[#BB9E7F]/30 rounded-full text-[10px] font-black uppercase tracking-widest">
                 Bootcamp Operations
               </span>
-              <span className="text-xs text-white/75 font-medium">
+              <span className="text-xs text-gray-500 dark:text-white/75 font-semibold">
                 Live Group Classes & Unlisted 1-Day CBTs
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-[#09314F] dark:text-white">
               Bootcamp Command Center
             </h1>
-            <p className="text-xs sm:text-sm text-gray-300 mt-1 max-w-2xl">
+            <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-300 mt-1 max-w-2xl">
               Manage Bootcamp subjects, share paid group class join links, publish 1-day 20+ question CBTs, and manage participant access PINs.
             </p>
           </div>
 
           {!isReadOnly && (
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
                 onClick={openAddScheduleModal}
-                className="px-4 py-3 bg-white/10 hover:bg-white/20 border border-white/20 text-white rounded-2xl text-xs font-extrabold uppercase tracking-wider flex items-center gap-2 transition-all"
+                className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 border border-gray-200 dark:border-white/20 text-[#09314F] dark:text-white rounded-2xl text-xs font-extrabold uppercase tracking-wider flex items-center gap-2 transition-all"
               >
-                <Icon icon="lucide:calendar-check" className="w-4 h-4 text-[#BB9E7F]" />
+                <Icon icon="lucide:calendar-check" className="w-4 h-4 text-[#09314F] dark:text-[#BB9E7F]" />
                 Add Schedule
               </button>
               <button
                 type="button"
                 onClick={() => setShowClassModal(true)}
-                className="px-4 py-3 bg-white/10 hover:bg-white/20 border border-white/20 text-white rounded-2xl text-xs font-extrabold uppercase tracking-wider flex items-center gap-2 transition-all"
+                className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 border border-gray-200 dark:border-white/20 text-[#09314F] dark:text-white rounded-2xl text-xs font-extrabold uppercase tracking-wider flex items-center gap-2 transition-all"
               >
-                <Icon icon="lucide:calendar-plus" className="w-4 h-4 text-[#BB9E7F]" />
+                <Icon icon="lucide:calendar-plus" className="w-4 h-4 text-[#09314F] dark:text-[#BB9E7F]" />
                 Schedule New Class
               </button>
               <button
                 type="button"
                 onClick={() => openCreateCbt()}
-                className="px-5 py-3 bg-[#BB9E7F] hover:bg-white text-[#09314F] rounded-2xl text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-lg transition-all"
+                className="px-5 py-2.5 bg-[#09314F] hover:bg-[#124b78] text-white dark:bg-[#BB9E7F] dark:hover:bg-white dark:text-[#09314F] rounded-2xl text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-md transition-all"
               >
                 <Icon icon="lucide:file-plus-2" className="w-4 h-4" />
                 Create Bootcamp CBT
               </button>
             </div>
           )}
+        </div>
+
+        {/* ── COHESIVE OVERVIEW KPI STRIP ───────────────────────────────────── */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="bg-white dark:bg-[#09314F] rounded-2xl p-4 border border-gray-200/80 dark:border-white/10 shadow-sm flex items-center gap-3.5">
+            <div className="w-11 h-11 rounded-2xl bg-[#09314F]/8 dark:bg-white/10 text-[#09314F] dark:text-[#BB9E7F] flex items-center justify-center shrink-0">
+              <Icon icon="lucide:video" className="w-5 h-5" />
+            </div>
+            <div>
+              <span className="text-[10px] font-black uppercase tracking-wider text-gray-400 block">
+                Mirrored Classes
+              </span>
+              <span className="text-xl font-black text-[#09314F] dark:text-white">
+                {bootcampClassCards.length}
+              </span>
+            </div>
+          </div>
+
+          <div className="bg-white dark:bg-[#09314F] rounded-2xl p-4 border border-gray-200/80 dark:border-white/10 shadow-sm flex items-center gap-3.5">
+            <div className="w-11 h-11 rounded-2xl bg-emerald-50 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 flex items-center justify-center shrink-0">
+              <Icon icon="lucide:user-plus" className="w-5 h-5" />
+            </div>
+            <div>
+              <span className="text-[10px] font-black uppercase tracking-wider text-gray-400 block">
+                Joined Today
+              </span>
+              <span className="text-xl font-black text-[#09314F] dark:text-white">
+                {bootcampClassCards.reduce((sum, item) => sum + (item.card.join_stats?.unique_students ?? 0), 0)}
+              </span>
+            </div>
+          </div>
+
+          <div className="bg-white dark:bg-[#09314F] rounded-2xl p-4 border border-gray-200/80 dark:border-white/10 shadow-sm flex items-center gap-3.5">
+            <div className="w-11 h-11 rounded-2xl bg-amber-50 dark:bg-amber-500/20 text-amber-600 dark:text-amber-300 flex items-center justify-center shrink-0">
+              <Icon icon="lucide:clipboard-check" className="w-5 h-5" />
+            </div>
+            <div>
+              <span className="text-[10px] font-black uppercase tracking-wider text-gray-400 block">
+                Live CBTs
+              </span>
+              <span className="text-xl font-black text-[#09314F] dark:text-white">
+                {cbts.filter((c) => c.is_open).length}{" "}
+                <span className="text-xs font-bold text-gray-400">/ {cbts.length}</span>
+              </span>
+            </div>
+          </div>
+
+          <div className="bg-white dark:bg-[#09314F] rounded-2xl p-4 border border-gray-200/80 dark:border-white/10 shadow-sm flex items-center gap-3.5">
+            <div className="w-11 h-11 rounded-2xl bg-blue-50 dark:bg-blue-500/20 text-blue-600 dark:text-blue-300 flex items-center justify-center shrink-0">
+              <Icon icon="lucide:award" className="w-5 h-5" />
+            </div>
+            <div>
+              <span className="text-[10px] font-black uppercase tracking-wider text-gray-400 block">
+                CBT Submissions
+              </span>
+              <span className="text-xl font-black text-[#09314F] dark:text-white">
+                {cbts.reduce((sum, c) => sum + (Number(c.submitted_attempts_count) || 0), 0)}
+              </span>
+            </div>
+          </div>
         </div>
 
         {apiLoadError && (
