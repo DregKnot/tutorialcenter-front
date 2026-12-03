@@ -154,10 +154,10 @@ export default function StudentAchievements() {
                   <span className="text-[10px] font-black uppercase tracking-wider text-gray-300">Daily Streak</span>
                 </div>
                 <div className="text-2xl font-black text-white">
-                  {streakData?.ongoing_streak || progressData?.streak?.ongoing || 0} <span className="text-xs font-bold text-gray-300">Days</span>
+                  {streakData?.ongoing_streak ?? progressData?.streak?.current_streak_days ?? '—'} <span className="text-xs font-bold text-gray-300">Days</span>
                 </div>
                 <p className="text-[10px] text-gray-300 mt-1 font-medium truncate">
-                  Max record: {streakData?.max_streak || progressData?.streak?.max || 0} days
+                  Max record: {streakData?.max_streak ?? progressData?.streak?.best_streak_days ?? '—'} days
                 </p>
               </div>
 
@@ -168,7 +168,7 @@ export default function StudentAchievements() {
                   <span className="text-[10px] font-black uppercase tracking-wider text-gray-300">Practice</span>
                 </div>
                 <div className="text-2xl font-black text-white">
-                  {progressData?.practice?.eligible_exam_answers || 0}
+                  {progressData?.practice?.eligible_answers ?? '—'}
                 </div>
                 <p className="text-[10px] text-gray-300 mt-1 font-medium truncate">
                   Questions Answered
@@ -182,7 +182,7 @@ export default function StudentAchievements() {
                   <span className="text-[10px] font-black uppercase tracking-wider text-gray-300">Active Study</span>
                 </div>
                 <div className="text-2xl font-black text-white">
-                  {progressData?.time_investment?.active_hours || 0} <span className="text-xs font-bold text-gray-300">Hours</span>
+                  {progressData?.time_investment?.active_hours ?? '—'} <span className="text-xs font-bold text-gray-300">Hours</span>
                 </div>
                 <p className="text-[10px] text-gray-300 mt-1 font-medium truncate">
                   Focused CBT Time
