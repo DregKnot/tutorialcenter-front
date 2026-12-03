@@ -4,6 +4,7 @@ import { Icon } from "@iconify/react";
 import StaffDashboardLayout from "../../../components/private/staffs/DashboardLayout.jsx";
 import CreateMasterClassModal from "../../../components/private/staffs/AdminMasterclassModal.jsx";
 import { isReadOnlyStaff } from "../../../utils/roleUtils.js";
+import MathRenderer from "../../../components/common/MathRenderer.jsx";
 import {
   TRACK_ACCENTS,
   TRACK_BADGE_STYLES,
@@ -1654,6 +1655,16 @@ export default function BootcampManagement() {
                       placeholder="Enter question..."
                       className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-sm font-medium text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
                     />
+                    {activeQuestion.question_text && (
+                      <div className="mt-2 p-2.5 rounded-xl bg-blue-50/70 dark:bg-white/5 border border-blue-100 dark:border-white/10 text-xs text-gray-900 dark:text-white flex items-start gap-2">
+                        <span className="font-black text-blue-700 dark:text-[#BB9E7F] text-[10px] uppercase tracking-wider mt-0.5 shrink-0">
+                          Live Math Preview:
+                        </span>
+                        <div className="flex-1 font-medium">
+                          <MathRenderer text={activeQuestion.question_text} />
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* Optional Diagram Image */}
@@ -1741,9 +1752,19 @@ export default function BootcampManagement() {
                       onChange={(e) =>
                         updateQuestion(activeQuestionIdx, { explanation: e.target.value })
                       }
-                      placeholder="Brief solution or explanation..."
+                      placeholder="Brief solution or explanation (supports LaTeX $...$)..."
                       className="w-full px-3.5 py-2 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-xs text-gray-800 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
                     />
+                    {activeQuestion.explanation && /(\$|\\)/.test(activeQuestion.explanation) && (
+                      <div className="mt-2 p-2.5 rounded-xl bg-blue-50/70 dark:bg-white/5 border border-blue-100 dark:border-white/10 text-xs text-gray-900 dark:text-white flex items-start gap-2">
+                        <span className="font-black text-blue-700 dark:text-[#BB9E7F] text-[10px] uppercase tracking-wider mt-0.5 shrink-0">
+                          Explanation Preview:
+                        </span>
+                        <div className="flex-1">
+                          <MathRenderer text={activeQuestion.explanation} />
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}

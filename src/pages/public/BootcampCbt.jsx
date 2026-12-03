@@ -4,6 +4,7 @@ import axios from "axios";
 import { Icon } from "@iconify/react";
 import logo from "../../assets/images/tutorial_logo.webp";
 import { formatDurationClock } from "../../utils/bootcampUtils.js";
+import MathRenderer from "../../components/common/MathRenderer.jsx";
 
 const CREDENTIALS_KEY = "bootcamp_cbt_credentials";
 
@@ -819,7 +820,9 @@ export default function BootcampCbt() {
                         Question {q.number} •{" "}
                         {q.is_correct ? "Correct (+1 pt)" : "Incorrect"}
                       </p>
-                      <p className="text-sm font-bold text-white mb-2">{q.question_text}</p>
+                      <div className="text-sm font-bold text-white mb-2">
+                        <MathRenderer text={q.question_text} />
+                      </div>
                       <p className="text-xs text-gray-300">
                         Your Answer:{" "}
                         <strong className="text-white">{q.selected_option || "Skipped"}</strong>{" "}
@@ -827,9 +830,9 @@ export default function BootcampCbt() {
                         <strong className="text-emerald-300">{q.correct_option}</strong>
                       </p>
                       {q.explanation && (
-                        <p className="text-xs text-gray-300 mt-1.5 italic">
-                          Explanation: {q.explanation}
-                        </p>
+                        <div className="text-xs text-gray-300 mt-1.5 italic">
+                          Explanation: <MathRenderer text={q.explanation} />
+                        </div>
                       )}
                     </div>
                   ))}
@@ -880,16 +883,16 @@ export default function BootcampCbt() {
             {/* Question Card */}
             <div className="bg-[#0F2843] border border-white/10 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-5">
               {currentQuestion.passage_text && (
-                <div className="p-4 rounded-2xl bg-black/30 border border-white/10 text-xs sm:text-sm text-gray-200 leading-relaxed whitespace-pre-line">
+                <div className="p-4 rounded-2xl bg-black/30 border border-white/10 text-xs sm:text-sm text-gray-200 leading-relaxed">
                   <span className="text-[10px] font-black uppercase tracking-widest text-[#BB9E7F] block mb-1">
                     Passage / Instruction
                   </span>
-                  {currentQuestion.passage_text}
+                  <MathRenderer text={currentQuestion.passage_text} />
                 </div>
               )}
 
-              <h2 className="text-base sm:text-lg font-bold text-white leading-relaxed whitespace-pre-line">
-                {currentQuestion.question_text}
+              <h2 className="text-base sm:text-lg font-bold text-white leading-relaxed">
+                <MathRenderer text={currentQuestion.question_text} />
               </h2>
 
               {currentQuestion.image_url && (
@@ -923,7 +926,9 @@ export default function BootcampCbt() {
                       >
                         {opt.key}
                       </span>
-                      <span className="text-sm font-medium">{opt.text}</span>
+                      <span className="text-sm font-medium">
+                        <MathRenderer text={opt.text} className="exam-option" />
+                      </span>
                     </button>
                   );
                 })}

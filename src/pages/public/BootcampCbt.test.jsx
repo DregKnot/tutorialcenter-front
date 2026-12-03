@@ -165,4 +165,60 @@ describe("BootcampCbt public page", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Start CBT Now/i })).not.toBeInTheDocument();
   });
+
+  test("renders LaTeX math via KaTeX in active CBT questions and answer review", async () => {
+    axios.post.mockResolvedValueOnce({
+      data: {
+        success: true,
+        data: {
+          participant: { id: 15, full_name: "Math Tester", phone: "08015556666" },
+          attempt: {
+            id: 99,
+            score: 0,
+            total_questions: 1,
+            time_taken_seconds: 45,
+            is_completed: true,
+          },
+          already_taken_today: true,
+          today_attempt: { cbt_id: 5, title: "Week 2 - JAMB Mathematics", score: 0, total_questions: 1 },
+          record: {
+            subject_track: "jamb_maths",
+            subject_label: "JAMB Mathematics",
+            last_week: null,
+            this_week: { title: "Week 2 - JAMB Mathematics", score: 0, total_questions: 1, time_taken_seconds: 45 },
+          },
+          leaderboard: { top_three: [], my_entry: null, total_participants: 1 },
+          review: [
+            {
+              id: 1,
+              number: 1,
+              question_text: "Find the value of $x$ if $\\frac{7}{12} = \\frac{x}{60}$",
+              selected_option: "C",
+              correct_option: "A",
+              is_correct: false,
+              explanation: "Cross-multiply: $12 \\times x = 7 \\times 60$, so $x = 35$.",
+            },
+          ],
+        },
+      },
+    });
+
+    const { container } = render(<BootcampCbt />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /Returning Student/i }));
+    fireEvent.change(screen.getByPlaceholderText(/e\.g\. 08012345678/i), {
+      target: { value: "08015556666" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("••••"), {
+      target: { value: "1234" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Continue to My Record & CBT/i }));
+
+    fireEvent.click(await screen.findByRole("button", { name: /Review My Answers/i }));
+
+    expect(await screen.findByText(/Find the value of/i)).toBeInTheDocument();
+    expect(container.querySelectorAll(".katex").length).toBeGreaterThanOrEqual(4);
+    expect(container.querySelectorAll(".katex-html .mfrac").length).toBe(2);
+    expect(container.textContent).not.toContain("$");
+  });
 });
