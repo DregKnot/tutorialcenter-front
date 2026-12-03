@@ -43,13 +43,18 @@ export const GuardianRegistration = () => {
 
   const handlePhoneChange = (e) => {
     const rawVal = e.target.value;
-    const parsed = parsePhoneAndCountryCode(rawVal);
-    if (parsed.countryCode !== countryCode) {
+    if (rawVal.trim().startsWith("+")) {
+      const parsed = parsePhoneAndCountryCode(rawVal);
       setCountryCode(parsed.countryCode);
+      setFormData((prev) => ({
+        ...prev,
+        tel: parsed.localNumber,
+      }));
+      return;
     }
     setFormData((prev) => ({
       ...prev,
-      tel: parsed.localNumber,
+      tel: rawVal,
     }));
   };
 

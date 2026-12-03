@@ -3,6 +3,11 @@ import StaffDashboardLayout from "../../../components/private/staffs/DashboardLa
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import {
+  WORLD_COUNTRY_CODES,
+  formatPhoneWithCountryCode,
+  isValidPhoneNumber,
+} from "../../../utils/countryCodes";
+import {
   UserIcon,
   EnvelopeIcon,
   CalendarIcon,
@@ -30,6 +35,7 @@ export default function StaffRegistration() {
   const [toast, setToast] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
   const [errors, setErrors] = useState({});
+  const [countryCode, setCountryCode] = useState("+234");
 
   const [formData, setFormData] = useState({
     firstname: "",
@@ -85,7 +91,6 @@ export default function StaffRegistration() {
 
   const validateForm = () => {
     const newErrors = {};
-    const phoneRegex = /^(\+234|234|0)(70|80|81|90|91)\d{8}$/;
 
     if (!formData.firstname.trim()) newErrors.firstname = "First name is required";
     if (!formData.surname.trim()) newErrors.surname = "Surname is required";
@@ -93,8 +98,8 @@ export default function StaffRegistration() {
     
     if (!formData.tel.trim()) {
       newErrors.tel = "Phone number is required";
-    } else if (!phoneRegex.test(formData.tel.trim())) {
-      newErrors.tel = "Invalid Nigerian phone number format";
+    } else if (!isValidPhoneNumber(countryCode, formData.tel)) {
+      newErrors.tel = "Invalid international phone number for the selected country";
     }
 
     if (!formData.gender) newErrors.gender = "Gender is required";
@@ -120,7 +125,10 @@ export default function StaffRegistration() {
       const value = formData[key];
       // Only append if value is not null and not an empty string (for optional fields)
       if (value !== null && value !== "") {
-        data.append(key, value);
+        data.append(
+          key,
+          key === "tel" ? formatPhoneWithCountryCode(countryCode, value) : value
+        );
       }
     });
 
@@ -423,15 +431,28 @@ export default function StaffRegistration() {
                   {/* Phone */}
                   <div>
                     <label className="block text-[10px] font-black text-gray-400 dark:text-gray-500 mb-2 uppercase tracking-widest">Phone Number</label>
-                    <div className="relative">
-                      <div className="absolute left-4 top-1/2 -translate-y-1/2 text-[10px] font-black text-[#C5A97A] border-r border-gray-200 dark:border-gray-700 pr-3">+234</div>
+                    <div className="relative flex items-center">
+                      <select
+                        value={countryCode}
+                        onChange={(e) => setCountryCode(e.target.value)}
+                        title="Select Country Calling Code"
+                        className="absolute left-2.5 top-1/2 -translate-y-1/2 z-10 max-w-[115px] bg-transparent text-xs font-bold text-gray-700 dark:text-gray-200 outline-none cursor-pointer pr-1 border-r border-gray-200 dark:border-gray-700 py-1"
+                      >
+                        {WORLD_COUNTRY_CODES.map((c) => (
+                          <option key={`${c.iso}-${c.code}`} value={c.code} className="text-gray-800 bg-white dark:bg-gray-800">
+                            {c.flag} {c.code} ({c.country})
+                          </option>
+                        ))}
+                      </select>
                       <input 
                         type="tel" 
                         name="tel"
                         value={formData.tel}
                         onChange={handleChange}
-                        placeholder="8012345678" 
-                        className={`w-full rounded-2xl border bg-gray-50 dark:bg-[#06243A] py-3.5 pl-16 pr-4 text-sm font-medium text-gray-700 dark:text-white placeholder-gray-400 focus:outline-none focus:border-[#C5A97A] focus:ring-1 focus:ring-[#C5A97A]/30 transition-all ${
+                        placeholder={
+                          WORLD_COUNTRY_CODES.find((c) => c.code === countryCode)?.placeholder || "8012345678"
+                        }
+                        className={`w-full rounded-2xl border bg-gray-50 dark:bg-[#06243A] py-3.5 pl-32 pr-4 text-sm font-medium text-gray-700 dark:text-white placeholder-gray-400 focus:outline-none focus:border-[#C5A97A] focus:ring-1 focus:ring-[#C5A97A]/30 transition-all ${
                           errors.tel ? "border-red-500" : "border-gray-200 dark:border-gray-700"
                         }`} 
                       />

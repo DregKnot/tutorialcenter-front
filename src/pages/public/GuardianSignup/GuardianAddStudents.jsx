@@ -11,6 +11,7 @@ import {
   EnvelopeIcon
 } from "@heroicons/react/24/outline";
 import { dropdownTheme } from "../../../utils/dropdownTheme";
+import { isValidInternationalPhone } from "../../../utils/countryCodes";
 
 export default function GuardianAddStudents() {
   const navigate = useNavigate();
@@ -32,8 +33,7 @@ export default function GuardianAddStudents() {
   };
 
   const isValidPhone = (phone) => {
-    const cleaned = cleanInput(phone);
-    return /^(\+?[0-9]{8,15}|0[0-9]{9,11})$/.test(cleaned);
+    return isValidInternationalPhone(phone);
   };
 
   const isValidEmail = (email) => {
@@ -85,7 +85,7 @@ export default function GuardianAddStudents() {
         if (input.includes("@")) {
           if (!isValidEmail(input)) newErrors[`student_${i}_email`] = "Invalid email format";
         } else {
-          if (!isValidPhone(input)) newErrors[`student_${i}_email`] = "Invalid phone format (e.g. +234..., +237..., or 080...)";
+          if (!isValidPhone(input)) newErrors[`student_${i}_email`] = "Invalid phone format (e.g. +234..., +44..., +1..., or local number)";
         }
       }
     });

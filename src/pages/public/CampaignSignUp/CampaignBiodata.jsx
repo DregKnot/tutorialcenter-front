@@ -5,6 +5,11 @@ import { location } from "../../../data/locations";
 import TC_logo from "../../../assets/images/tutorial_logo.webp";
 import signup_img from "../../../assets/images/Student_sign_up.webp";
 import { dropdownTheme } from "../../../utils/dropdownTheme";
+import {
+  WORLD_COUNTRY_CODES,
+  formatPhoneWithCountryCode,
+  isValidPhoneNumber,
+} from "../../../utils/countryCodes";
 import { 
   EyeIcon, 
   EyeSlashIcon, 
@@ -17,7 +22,6 @@ import {
   CameraIcon,
   UserCircleIcon,
   MapIcon,
-  PhoneIcon,
   TicketIcon,
   LockClosedIcon
 } from "@heroicons/react/24/outline";
@@ -34,6 +38,7 @@ export default function CampaignBiodata() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [verifiedVia, setVerifiedVia] = useState("email"); // 'email' or 'phone'
+  const [countryCode, setCountryCode] = useState("+234");
   
   // Biodata UI states
   const [focusedField, setFocusedField] = useState(null);
@@ -141,6 +146,8 @@ export default function CampaignBiodata() {
     
     if (!formData.tel.trim()) {
       newErrors.tel = "Phone number is required";
+    } else if (!isValidPhoneNumber(countryCode, formData.tel)) {
+      newErrors.tel = "Invalid international phone number for the selected country";
     }
     
     // Check if at least one contact method is provided
@@ -194,7 +201,9 @@ export default function CampaignBiodata() {
       // Register Account and Submit Biodata together
       const combinedPayload = new FormData();
       if (formData.email.trim()) combinedPayload.append('email', formData.email.trim());
-      if (formData.tel.trim()) combinedPayload.append('tel', formData.tel.trim());
+      if (formData.tel.trim()) {
+        combinedPayload.append('tel', formatPhoneWithCountryCode(countryCode, formData.tel.trim()));
+      }
       combinedPayload.append('password', formData.password);
       combinedPayload.append('confirmPassword', formData.confirmPassword);
       combinedPayload.append('password_confirmation', formData.confirmPassword);
@@ -426,8 +435,19 @@ export default function CampaignBiodata() {
                 <label className="text-xs font-black text-[#555555] uppercase tracking-widest px-1">
                   Phone Number {errors.tel && <span className="text-red-500 font-bold">*</span>}
                 </label>
-                <div className={getInputStyles("tel").container}>
-                  <PhoneIcon className={getInputStyles("tel").icon} />
+                <div className={`${getInputStyles("tel").container} flex items-center pl-2`}>
+                  <select
+                    value={countryCode}
+                    onChange={(e) => setCountryCode(e.target.value)}
+                    className="bg-transparent text-xs font-bold text-gray-700 dark:text-gray-200 outline-none cursor-pointer pr-1 border-r border-gray-200 dark:border-gray-700 py-1 max-w-[125px]"
+                    title="Select Country Calling Code"
+                  >
+                    {WORLD_COUNTRY_CODES.map((c) => (
+                      <option key={`${c.iso}-${c.code}`} value={c.code} className="text-gray-800 bg-white dark:bg-gray-800">
+                        {c.flag} {c.code} ({c.country})
+                      </option>
+                    ))}
+                  </select>
                   <input
                     name="tel"
                     type="tel"
@@ -435,8 +455,10 @@ export default function CampaignBiodata() {
                     onChange={handleChange}
                     onFocus={() => setFocusedField("tel")}
                     onBlur={() => setFocusedField(null)}
-                    placeholder="+234..."
-                    className={getInputStyles("tel").input}
+                    placeholder={
+                      WORLD_COUNTRY_CODES.find((c) => c.code === countryCode)?.placeholder || "8012345678"
+                    }
+                    className={`${getInputStyles("tel").input} pl-3`}
                     autoComplete="off"
                   />
                 </div>
