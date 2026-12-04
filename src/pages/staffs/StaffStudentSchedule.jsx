@@ -177,6 +177,12 @@ const extractFlatSessions = (data) => {
     const startTime = session.starts_at || session.start_time || "10:00";
     const endTime = session.ends_at || session.end_time || "11:30";
 
+    const resolvedEnrolledStudents = Array.isArray(session.enrolled_students)
+      ? session.enrolled_students
+      : Array.isArray(source.enrolled_students)
+        ? source.enrolled_students
+        : [];
+
     list.push({
       ...session,
       id: session.id,
@@ -191,9 +197,9 @@ const extractFlatSessions = (data) => {
         ...source,
         subject: source.subject || { name: subject },
         staffs: source.staffs || [],
-        enrolled_students: session.enrolled_students || source.enrolled_students || [],
+        enrolled_students: resolvedEnrolledStudents,
       },
-      enrolled_students: session.enrolled_students || source.enrolled_students || [],
+      enrolled_students: resolvedEnrolledStudents,
       attendances: session.attendances || [],
       tutor,
       tutor_name: tutor.name,
@@ -257,7 +263,6 @@ export default function StaffStudentSchedule() {
   const [statusFilter, setStatusFilter] = useState("all"); // 'all', 'live', 'scheduled', 'completed'
   const [loading, setLoading] = useState(true);
   const [classesData, setClassesData] = useState([]);
-  const [studentsData, setStudentsData] = useState([]);
   const [expandedClassIds, setExpandedClassIds] = useState({});
   const [showLiveNotifications, setShowLiveNotifications] = useState(false);
   const [notificationLogs, setNotificationLogs] = useState([]);
@@ -285,25 +290,10 @@ export default function StaffStudentSchedule() {
         ? `${API_BASE_URL}/api/advisor/classes/schedule?page=${currentPage}&per_page=50`
         : `${API_BASE_URL}/api/admin/classes/all?page=${currentPage}&per_page=50`;
 
-      const studentsUrl = isAdvisor
-        ? `${API_BASE_URL}/api/advisor/students/all`
-        : `${API_BASE_URL}/api/admin/students/all`;
-
-      const [scheduleRes, studentsRes] = await Promise.all([
-        axios.get(scheduleUrl, config).catch((e) => {
-          console.warn("Failed schedule fetch:", e);
-          return { data: {} };
-        }),
-        axios.get(studentsUrl, config).catch((e) => {
-          console.warn("Failed students fetch:", e);
-          return { data: [] };
-        }),
-      ]);
-
-      // Parse students list
-      const rawStudents = studentsRes.data?.students || studentsRes.data?.data || studentsRes.data || [];
-      const parsedStudents = Array.isArray(rawStudents) ? rawStudents : [];
-      setStudentsData(parsedStudents);
+      const scheduleRes = await axios.get(scheduleUrl, config).catch((e) => {
+        console.warn("Failed schedule fetch:", e);
+        return { data: {} };
+      });
 
       // Parse sessions using unified robust extractor
       const allSessionsList = extractFlatSessions(scheduleRes.data || {});
@@ -418,75 +408,16 @@ export default function StaffStudentSchedule() {
     return "scheduled";
   };
 
-  // Check if student is enrolled in a specific subject
-  const isStudentEnrolled = (student, subjectId, subjectName, classTitle) => {
-    if (!student) return false;
-    const subIdStr = subjectId ? String(subjectId) : null;
-    const subNameLower = (subjectName || "").toLowerCase().trim();
-    const classTitleLower = (classTitle || "").toLowerCase().trim();
-
-    const studentInfo = Array.isArray(student.information) ? student.information[0] : (student.information || {});
-    
-    const allStudentSubjects = [
-      ...(Array.isArray(student.enrolled_subjects) ? student.enrolled_subjects : []),
-      ...(Array.isArray(student.subject_enrollments) ? student.subject_enrollments : []),
-      ...(Array.isArray(student.subjectEnrollments) ? student.subjectEnrollments : []),
-      ...(Array.isArray(student.subjects) ? student.subjects : []),
-      ...(Array.isArray(studentInfo.enrolled_subjects) ? studentInfo.enrolled_subjects : []),
-      ...(Array.isArray(studentInfo.subjects) ? studentInfo.subjects : []),
-      ...(Array.isArray(studentInfo.subject_enrollments) ? studentInfo.subject_enrollments : [])
-    ];
-
-    const courseEnrollments = [
-      ...(Array.isArray(student.course_enrollments) ? student.course_enrollments : []),
-      ...(Array.isArray(student.courseEnrollments) ? student.courseEnrollments : []),
-      ...(Array.isArray(studentInfo.course_enrollments) ? studentInfo.course_enrollments : []),
-      ...(Array.isArray(studentInfo.courses) ? studentInfo.courses : [])
-    ];
-
-    courseEnrollments.forEach((ce) => {
-      if (ce && Array.isArray(ce.subjects)) {
-        allStudentSubjects.push(...ce.subjects);
-      }
-      if (ce && ce.course && Array.isArray(ce.course.subjects)) {
-        allStudentSubjects.push(...ce.course.subjects);
-      }
-    });
-
-    for (const sub of allStudentSubjects) {
-      if (!sub) continue;
-      const sId = typeof sub === "object" ? String(sub.subject_id || sub.id || sub.subject?.id || "") : String(sub);
-      const sName = typeof sub === "object" ? (sub.title || sub.name || sub.subject?.title || sub.subject?.name || sub.subject_name || "").toLowerCase().trim() : "";
-
-      if (subIdStr && sId && sId === subIdStr) return true;
-      if (subNameLower && sName && (sName === subNameLower || subNameLower.includes(sName) || sName.includes(subNameLower))) return true;
-      if (classTitleLower && sName && (classTitleLower.includes(sName) || sName.includes(classTitleLower))) return true;
-    }
-
-    return false;
-  };
-
-  // Get enrolled students for a specific session/class
+  // Get strictly active, paid enrolled students returned by the backend for this schedule/session
   const getEnrolledStudentsForClass = useCallback((session) => {
-    const backendEnrolled = session.enrolled_students || session.class?.enrolled_students;
-    if (Array.isArray(backendEnrolled) && backendEnrolled.length > 0) {
-      return backendEnrolled;
+    if (Array.isArray(session?.enrolled_students)) {
+      return session.enrolled_students;
     }
-
-    const subjectId = session.class?.subject_id || session.class?.subject?.id;
-    const subjectName = typeof session.class?.subject === "object" ? session.class?.subject?.name : session.subject_name;
-    const classTitle = session.title || session.class?.title || session.class?.name || "";
-
-    let enrolled = studentsData.filter((st) => isStudentEnrolled(st, subjectId, subjectName, classTitle));
-
-    if (enrolled.length === 0 && session.attendances && session.attendances.length > 0) {
-      enrolled = session.attendances
-        .map((att) => att.student || studentsData.find((s) => s.id === att.student_id))
-        .filter(Boolean);
+    if (Array.isArray(session?.class?.enrolled_students)) {
+      return session.class.enrolled_students;
     }
-
-    return enrolled;
-  }, [studentsData]);
+    return [];
+  }, []);
 
   // Build attendance detail for a specific student in a class session
   const getStudentAttendanceInfo = (student, session) => {

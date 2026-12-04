@@ -6,6 +6,11 @@ import GuardianDashboardLayout from "../../components/private/Guardians/Guardian
 import Paystack from "../../components/Paystack";
 import { location as nigerianLocations } from "../../data/locations";
 import { dropdownTheme } from "../../utils/dropdownTheme";
+import {
+  WORLD_COUNTRY_CODES,
+  formatPhoneWithCountryCode,
+  isValidPhoneNumber,
+} from "../../utils/countryCodes";
 
 const STEPS = [
   { num: 1, label: "Ward Biodata & OTP", icon: "lucide:user-check" },
@@ -56,6 +61,7 @@ export default function GuardianAddWard() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [toast, setToast] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
+  const [countryCode, setCountryCode] = useState("+234");
   const [createdWard, setCreatedWard] = useState(null);
 
   // ── Unverified Wards List for Direct Resume ────────────────────────────────
@@ -838,15 +844,8 @@ export default function GuardianAddWard() {
     }
   };
 
-  const cleanPhone = (phone) => {
-    if (!phone) return "";
-    return phone.replace(/[\s\-().]/g, "");
-  };
-
   const isValidPhone = (phone) => {
-    if (!phone) return false;
-    const cleaned = cleanPhone(phone);
-    return /^(\+?[0-9]{8,15}|0[0-9]{9,11})$/.test(cleaned);
+    return isValidPhoneNumber(countryCode, phone);
   };
 
   const isValidEmail = (email) => {
@@ -877,7 +876,7 @@ export default function GuardianAddWard() {
     }
 
     if (hasTel && !isValidPhone(formData.tel)) {
-      errors.tel = "Invalid phone format (e.g. 08012345678 or +234...)";
+      errors.tel = "Invalid international phone number for the selected country";
     }
 
     if (!formData.location) {
@@ -924,7 +923,7 @@ export default function GuardianAddWard() {
       firstname: formData.firstname.trim(),
       surname: formData.surname.trim(),
       email: formData.email.trim() ? formData.email.trim().toLowerCase() : null,
-      tel: formData.tel.trim() ? cleanPhone(formData.tel) : null,
+      tel: formData.tel.trim() ? formatPhoneWithCountryCode(countryCode, formData.tel.trim()) : null,
       department: formData.department,
       gender: formData.gender,
       relationship: formData.relationship,
@@ -1560,15 +1559,28 @@ export default function GuardianAddWard() {
                         <label className="text-xs font-bold text-gray-700 dark:text-gray-300">
                           Student Phone Number
                         </label>
-                        <div className="relative">
-                          <Icon icon="lucide:phone" className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                        <div className="relative flex items-center">
+                          <select
+                            value={countryCode}
+                            onChange={(e) => setCountryCode(e.target.value)}
+                            title="Select Country Calling Code"
+                            className="absolute left-2.5 top-1/2 -translate-y-1/2 z-10 max-w-[105px] bg-transparent text-xs font-bold text-gray-700 dark:text-gray-200 outline-none cursor-pointer pr-1 border-r border-gray-200 dark:border-gray-700 py-1"
+                          >
+                            {WORLD_COUNTRY_CODES.map((c) => (
+                              <option key={`${c.iso}-${c.code}`} value={c.code} className="text-gray-800 bg-white dark:bg-gray-800">
+                                {c.flag} {c.code} ({c.country})
+                              </option>
+                            ))}
+                          </select>
                           <input
                             type="tel"
                             name="tel"
-                            placeholder="08012345678"
+                            placeholder={
+                              WORLD_COUNTRY_CODES.find((c) => c.code === countryCode)?.placeholder || "8012345678"
+                            }
                             value={formData.tel}
                             onChange={handleChange}
-                            className={`w-full pl-10 pr-4 py-3 bg-gray-50 dark:bg-gray-900 border rounded-2xl text-xs font-bold text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-[#C5A97A] transition-all ${
+                            className={`w-full pl-32 pr-4 py-3 bg-gray-50 dark:bg-gray-900 border rounded-2xl text-xs font-bold text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-[#C5A97A] transition-all ${
                               fieldErrors.tel
                                 ? "border-rose-400 bg-rose-50/20"
                                 : "border-gray-200 dark:border-gray-700"

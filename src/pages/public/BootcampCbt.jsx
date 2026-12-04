@@ -4,6 +4,7 @@ import axios from "axios";
 import { Icon } from "@iconify/react";
 import logo from "../../assets/images/tutorial_logo.webp";
 import { formatDurationClock } from "../../utils/bootcampUtils.js";
+import MathRenderer from "../../components/common/MathRenderer.jsx";
 
 const CREDENTIALS_KEY = "bootcamp_cbt_credentials";
 
@@ -313,9 +314,9 @@ export default function BootcampCbt() {
   // --- LOADING / ERROR STATES ---
   if (loadingMeta) {
     return (
-      <div className="min-h-screen bg-[#071927] text-white flex flex-col items-center justify-center p-6">
-        <div className="w-12 h-12 border-4 border-[#BB9E7F]/30 border-t-[#BB9E7F] rounded-full animate-spin mb-4" />
-        <p className="text-xs font-black uppercase tracking-widest text-gray-300">
+      <div className="min-h-screen bg-slate-50 dark:bg-darkMode text-gray-900 dark:text-white flex flex-col items-center justify-center p-6 transition-colors">
+        <div className="w-12 h-12 border-4 border-[#09314F]/20 border-t-[#09314F] dark:border-[#BB9E7F]/30 dark:border-t-[#BB9E7F] rounded-full animate-spin mb-4" />
+        <p className="text-xs font-black uppercase tracking-widest text-gray-500 dark:text-gray-300">
           Loading Bootcamp CBT...
         </p>
       </div>
@@ -324,17 +325,17 @@ export default function BootcampCbt() {
 
   if (metaError || !cbt) {
     return (
-      <div className="min-h-screen bg-[#071927] text-white flex items-center justify-center p-4">
-        <div className="w-full max-w-md bg-[#0F2843] border border-red-500/30 rounded-3xl p-8 text-center shadow-2xl space-y-4">
-          <div className="w-16 h-16 rounded-2xl bg-red-500/20 text-red-400 flex items-center justify-center mx-auto">
+      <div className="min-h-screen bg-slate-50 dark:bg-darkMode text-gray-900 dark:text-white flex items-center justify-center p-4 transition-colors">
+        <div className="w-full max-w-md bg-white dark:bg-[#09314F] border border-gray-200 dark:border-red-500/30 rounded-[28px] p-8 text-center shadow-xl space-y-4">
+          <div className="w-16 h-16 rounded-2xl bg-red-50 dark:bg-red-500/20 text-red-600 dark:text-red-400 flex items-center justify-center mx-auto">
             <Icon icon="lucide:link-2-off" className="w-8 h-8" />
           </div>
-          <h1 className="text-xl font-black">Invalid CBT Link</h1>
-          <p className="text-xs text-gray-300 leading-relaxed">{metaError}</p>
+          <h1 className="text-xl font-black text-[#09314F] dark:text-white">Invalid CBT Link</h1>
+          <p className="text-xs text-gray-500 dark:text-gray-300 leading-relaxed">{metaError}</p>
           <button
             type="button"
             onClick={() => navigate("/")}
-            className="w-full py-3 bg-[#BB9E7F] text-[#09314F] font-black text-xs uppercase tracking-wider rounded-xl"
+            className="w-full py-3 bg-[#09314F] hover:bg-[#124b78] text-white dark:bg-[#BB9E7F] dark:hover:bg-[#d6b796] dark:text-[#09314F] font-black text-xs uppercase tracking-wider rounded-2xl transition-colors"
           >
             Go Home
           </button>
@@ -351,25 +352,36 @@ export default function BootcampCbt() {
     leaderboard.my_entry && Number(leaderboard.my_entry.rank) > 3;
 
   return (
-    <div className="min-h-screen bg-[#071927] text-white flex flex-col font-sans relative overflow-x-hidden">
-      <div className="absolute -top-40 -left-40 w-96 h-96 bg-blue-600/15 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-40 -right-40 w-96 h-96 bg-[#E83831]/15 rounded-full blur-3xl pointer-events-none" />
-
+    <div className="min-h-screen bg-slate-50 dark:bg-darkMode text-gray-900 dark:text-gray-100 flex flex-col font-sans relative overflow-x-hidden transition-colors">
       {/* Header */}
-      <header className="w-full bg-[#09314F]/85 backdrop-blur-md border-b border-white/10 px-4 sm:px-8 py-4 flex items-center justify-between sticky top-0 z-30">
+      <header className="w-full bg-white/95 dark:bg-[#09314F]/95 backdrop-blur-md border-b border-gray-200/80 dark:border-white/10 px-4 sm:px-8 py-3.5 flex items-center justify-between sticky top-0 z-30 shadow-sm">
         <div className="flex items-center gap-3 min-w-0">
-          <img src={logo} alt="Tutorial Center" className="h-9 w-auto object-contain shrink-0" />
-          <div className="border-l border-white/20 pl-3 min-w-0">
-            <span className="text-[10px] font-black uppercase tracking-widest text-[#BB9E7F] block">
+          <img
+            src={logo}
+            alt="Tutorial Center"
+            className="h-9 w-auto object-contain shrink-0 rounded-xl bg-white p-0.5"
+          />
+          <div className="border-l border-gray-200 dark:border-white/20 pl-3 min-w-0">
+            <span className="text-[10px] font-black uppercase tracking-widest text-[#09314F] dark:text-[#BB9E7F] block">
               Bootcamp CBT • {cbt.subject_label}
             </span>
-            <h1 className="text-xs sm:text-sm font-black text-white truncate">{cbt.title}</h1>
+            <h1 className="text-xs sm:text-sm font-black text-gray-900 dark:text-white truncate">
+              {cbt.title}
+            </h1>
           </div>
         </div>
 
         {stage === "test" && (
-          <div className="flex items-center gap-2 bg-white/10 border border-white/20 px-3.5 py-2 rounded-xl shrink-0">
-            <Icon icon="lucide:clock" className="w-4 h-4 text-[#BB9E7F] animate-pulse" />
+          <div
+            className={`flex items-center gap-2 border px-3.5 py-2 rounded-2xl shrink-0 transition ${
+              remainingSeconds <= 60
+                ? "bg-red-50 dark:bg-red-950/40 border-red-300 dark:border-red-500/40 text-red-600 dark:text-red-300 animate-pulse"
+                : remainingSeconds <= 300
+                ? "bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-500/40 text-amber-700 dark:text-amber-300"
+                : "bg-slate-50 dark:bg-white/10 border-gray-200 dark:border-white/20 text-[#09314F] dark:text-white"
+            }`}
+          >
+            <Icon icon="lucide:clock" className="w-4 h-4 shrink-0" />
             <span className="font-mono text-sm sm:text-base font-black">
               {String(timerMins).padStart(2, "0")}:{String(timerSecs).padStart(2, "0")}
             </span>
@@ -378,10 +390,12 @@ export default function BootcampCbt() {
 
         {participant && stage === "portal" && (
           <div className="text-right hidden sm:block">
-            <span className="text-[10px] uppercase font-bold text-[#BB9E7F] block">
+            <span className="text-[10px] uppercase font-black tracking-wider text-gray-400 dark:text-[#BB9E7F] block">
               Candidate
             </span>
-            <span className="text-xs font-black">{participant.full_name}</span>
+            <span className="text-xs font-black text-[#09314F] dark:text-white">
+              {participant.full_name}
+            </span>
           </div>
         )}
       </header>
@@ -393,22 +407,24 @@ export default function BootcampCbt() {
         </div>
       )}
 
-      <main className="flex-1 w-full max-w-4xl mx-auto p-4 sm:p-6 lg:p-8 relative z-10">
+      <main className="flex-1 w-full max-w-5xl mx-auto p-4 sm:p-6 lg:p-8 relative z-10">
         {/* ── STAGE 1: PHONE + NAME + SECRET PIN GATE ────────────────────────── */}
         {stage === "gate" && (
-          <div className="max-w-lg mx-auto mt-4 bg-[#0F2843] border border-white/10 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
-            <div className="text-center space-y-2">
-              <span className="inline-block px-3 py-1 rounded-full bg-[#BB9E7F]/15 border border-[#BB9E7F]/30 text-[#BB9E7F] text-[10px] font-black uppercase tracking-widest">
+          <div className="max-w-lg mx-auto mt-4 bg-white dark:bg-[#09314F] border border-gray-200/80 dark:border-white/10 rounded-[28px] p-6 sm:p-8 shadow-xl space-y-6">
+            <div className="text-center space-y-2.5">
+              <span className="inline-block px-3.5 py-1 rounded-full bg-[#09314F]/8 dark:bg-[#BB9E7F]/15 border border-[#09314F]/15 dark:border-[#BB9E7F]/30 text-[#09314F] dark:text-[#BB9E7F] text-[10px] font-black uppercase tracking-widest">
                 {cbt.subject_label} • {cbt.questions_count} Questions • {cbt.duration_minutes} Mins
               </span>
-              <h2 className="text-2xl font-black">{cbt.title}</h2>
-              <p className="text-xs text-gray-300 leading-relaxed">
+              <h2 className="text-2xl font-black text-[#09314F] dark:text-white tracking-tight">
+                {cbt.title}
+              </h2>
+              <p className="text-xs text-gray-500 dark:text-gray-300 leading-relaxed">
                 Register once with your name and phone number to get your 4-digit secret PIN, or sign in as a returning Bootcamp student to view your record and take the CBT.
               </p>
             </div>
 
             {/* Auth Mode Switch */}
-            <div className="grid grid-cols-2 gap-1.5 p-1 bg-black/30 rounded-2xl border border-white/10">
+            <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 dark:bg-black/30 rounded-2xl border border-gray-200/80 dark:border-white/10">
               <button
                 type="button"
                 onClick={() => {
@@ -417,8 +433,8 @@ export default function BootcampCbt() {
                 }}
                 className={`py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
                   authTab === "register"
-                    ? "bg-[#BB9E7F] text-[#09314F]"
-                    : "text-gray-300 hover:text-white"
+                    ? "bg-[#09314F] text-white dark:bg-[#BB9E7F] dark:text-[#09314F] shadow-sm"
+                    : "text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white"
                 }`}
               >
                 New Student
@@ -431,8 +447,8 @@ export default function BootcampCbt() {
                 }}
                 className={`py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
                   authTab === "login"
-                    ? "bg-[#BB9E7F] text-[#09314F]"
-                    : "text-gray-300 hover:text-white"
+                    ? "bg-[#09314F] text-white dark:bg-[#BB9E7F] dark:text-[#09314F] shadow-sm"
+                    : "text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white"
                 }`}
               >
                 Returning Student
@@ -440,7 +456,7 @@ export default function BootcampCbt() {
             </div>
 
             {authError && (
-              <div className="p-3.5 rounded-2xl bg-rose-500/20 border border-rose-400/40 text-rose-200 text-xs font-bold flex items-center gap-2">
+              <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-500/20 border border-rose-200 dark:border-rose-400/40 text-rose-700 dark:text-rose-200 text-xs font-bold flex items-center gap-2">
                 <Icon icon="lucide:alert-circle" className="w-4 h-4 shrink-0" />
                 <span>{authError}</span>
               </div>
@@ -449,7 +465,7 @@ export default function BootcampCbt() {
             {authTab === "register" ? (
               <form onSubmit={handleRegister} className="space-y-4">
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-300 mb-1.5">
+                  <label className="block text-[11px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-300 mb-1.5">
                     Full Name
                   </label>
                   <input
@@ -458,11 +474,11 @@ export default function BootcampCbt() {
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="Enter your full name..."
-                    className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/15 text-sm text-white placeholder-gray-400 focus:outline-none focus:border-[#BB9E7F]"
+                    className="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-white/5 border border-gray-200 dark:border-white/15 text-sm font-medium text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#09314F]/20 dark:focus:ring-[#BB9E7F]/30 focus:border-[#09314F] dark:focus:border-[#BB9E7F]"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-300 mb-1.5">
+                  <label className="block text-[11px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-300 mb-1.5">
                     Phone Number
                   </label>
                   <input
@@ -471,13 +487,13 @@ export default function BootcampCbt() {
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="e.g. 08012345678"
-                    className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/15 text-sm text-white placeholder-gray-400 focus:outline-none focus:border-[#BB9E7F]"
+                    className="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-white/5 border border-gray-200 dark:border-white/15 text-sm font-medium text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#09314F]/20 dark:focus:ring-[#BB9E7F]/30 focus:border-[#09314F] dark:focus:border-[#BB9E7F]"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={authLoading}
-                  className="w-full py-3.5 bg-gradient-to-r from-[#BB9E7F] to-[#d6b796] text-[#09314F] font-black text-xs uppercase tracking-widest rounded-xl shadow-lg disabled:opacity-60"
+                  className="w-full py-3.5 bg-[#09314F] hover:bg-[#124b78] text-white dark:bg-gradient-to-r dark:from-[#BB9E7F] dark:to-[#d6b796] dark:text-[#09314F] font-black text-xs uppercase tracking-widest rounded-2xl shadow-lg disabled:opacity-60 transition"
                 >
                   {authLoading ? "Registering..." : "Register & Get Secret PIN"}
                 </button>
@@ -485,7 +501,7 @@ export default function BootcampCbt() {
             ) : (
               <form onSubmit={handleLogin} className="space-y-4">
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-300 mb-1.5">
+                  <label className="block text-[11px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-300 mb-1.5">
                     Phone Number
                   </label>
                   <input
@@ -494,11 +510,11 @@ export default function BootcampCbt() {
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="e.g. 08012345678"
-                    className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/15 text-sm text-white placeholder-gray-400 focus:outline-none focus:border-[#BB9E7F]"
+                    className="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-white/5 border border-gray-200 dark:border-white/15 text-sm font-medium text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#09314F]/20 dark:focus:ring-[#BB9E7F]/30 focus:border-[#09314F] dark:focus:border-[#BB9E7F]"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-300 mb-1.5">
+                  <label className="block text-[11px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-300 mb-1.5">
                     4-Digit Secret PIN
                   </label>
                   <input
@@ -509,16 +525,16 @@ export default function BootcampCbt() {
                     value={pin}
                     onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
                     placeholder="••••"
-                    className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/15 text-lg font-mono tracking-[0.5em] text-center text-white placeholder-gray-400 focus:outline-none focus:border-[#BB9E7F]"
+                    className="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-white/5 border border-gray-200 dark:border-white/15 text-lg font-mono tracking-[0.5em] text-center text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#09314F]/20 dark:focus:ring-[#BB9E7F]/30 focus:border-[#09314F] dark:focus:border-[#BB9E7F]"
                   />
-                  <p className="text-[11px] text-gray-400 mt-1.5">
+                  <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1.5">
                     Forgot your PIN? Message the Bootcamp Admin on WhatsApp using your registered phone number to reset it.
                   </p>
                 </div>
                 <button
                   type="submit"
                   disabled={authLoading}
-                  className="w-full py-3.5 bg-gradient-to-r from-[#BB9E7F] to-[#d6b796] text-[#09314F] font-black text-xs uppercase tracking-widest rounded-xl shadow-lg disabled:opacity-60"
+                  className="w-full py-3.5 bg-[#09314F] hover:bg-[#124b78] text-white dark:bg-gradient-to-r dark:from-[#BB9E7F] dark:to-[#d6b796] dark:text-[#09314F] font-black text-xs uppercase tracking-widest rounded-2xl shadow-lg disabled:opacity-60 transition"
                 >
                   {authLoading ? "Checking..." : "Continue to My Record & CBT"}
                 </button>
@@ -529,26 +545,28 @@ export default function BootcampCbt() {
 
         {/* ── STAGE 2: SECRET PASSCODE SCREENSHOT CARD ──────────────────────── */}
         {stage === "passcode" && (
-          <div className="max-w-md mx-auto mt-6 bg-[#0F2843] border-2 border-[#BB9E7F]/60 rounded-3xl p-7 text-center shadow-2xl space-y-5">
-            <div className="w-14 h-14 rounded-2xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center mx-auto">
+          <div className="max-w-md mx-auto mt-6 bg-white dark:bg-[#09314F] border-2 border-[#09314F]/20 dark:border-[#BB9E7F]/60 rounded-[28px] p-7 text-center shadow-xl space-y-5">
+            <div className="w-14 h-14 rounded-2xl bg-emerald-50 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 flex items-center justify-center mx-auto">
               <Icon icon="lucide:shield-check" className="w-8 h-8" />
             </div>
 
             <div>
-              <span className="text-[10px] font-black uppercase tracking-widest text-[#BB9E7F]">
+              <span className="text-[10px] font-black uppercase tracking-widest text-[#09314F] dark:text-[#BB9E7F]">
                 Save Your Bootcamp Pass
               </span>
-              <h2 className="text-xl font-black mt-1">{participant?.full_name}</h2>
-              <p className="text-xs text-gray-300 mt-1">
+              <h2 className="text-xl font-black text-gray-900 dark:text-white mt-1">
+                {participant?.full_name}
+              </h2>
+              <p className="text-xs text-gray-500 dark:text-gray-300 mt-1">
                 Take a screenshot or copy this 4-digit secret PIN. You will need it with your phone number for future Bootcamp CBTs.
               </p>
             </div>
 
-            <div className="bg-black/40 border border-white/15 rounded-2xl py-5 px-4">
+            <div className="bg-slate-50 dark:bg-black/35 border border-gray-200 dark:border-white/15 rounded-2xl py-5 px-4">
               <span className="text-[10px] uppercase font-bold text-gray-400 block mb-1">
                 Your Secret PIN
               </span>
-              <p className="text-4xl font-mono font-black tracking-[0.4em] text-[#BB9E7F]">
+              <p className="text-4xl font-mono font-black tracking-[0.4em] text-[#09314F] dark:text-[#BB9E7F]">
                 {issuedPin}
               </p>
             </div>
@@ -557,7 +575,7 @@ export default function BootcampCbt() {
               <button
                 type="button"
                 onClick={handleCopyPin}
-                className="flex-1 py-3 bg-white/10 hover:bg-white/20 border border-white/20 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2"
+                className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 border border-gray-200 dark:border-white/20 text-gray-800 dark:text-white rounded-2xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition"
               >
                 <Icon icon={pinCopied ? "lucide:check" : "lucide:copy"} className="w-4 h-4" />
                 {pinCopied ? "PIN Copied!" : "Copy PIN"}
@@ -565,7 +583,7 @@ export default function BootcampCbt() {
               <button
                 type="button"
                 onClick={() => setStage("portal")}
-                className="flex-1 py-3 bg-[#BB9E7F] text-[#09314F] rounded-xl text-xs font-black uppercase tracking-wider"
+                className="flex-1 py-3 bg-[#09314F] hover:bg-[#124b78] text-white dark:bg-[#BB9E7F] dark:text-[#09314F] rounded-2xl text-xs font-black uppercase tracking-wider transition"
               >
                 I Have Saved It →
               </button>
@@ -577,21 +595,21 @@ export default function BootcampCbt() {
         {stage === "portal" && (
           <div className="space-y-6">
             {authError && (
-              <div className="p-3.5 rounded-2xl bg-rose-500/20 border border-rose-400/40 text-rose-200 text-xs font-bold">
+              <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-500/20 border border-rose-200 dark:border-rose-400/40 text-rose-700 dark:text-rose-200 text-xs font-bold">
                 {authError}
               </div>
             )}
 
             {/* Action / Current CBT Card */}
-            <div className="bg-gradient-to-br from-[#0F2843] to-[#163b61] border border-white/15 rounded-3xl p-6 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-5">
+            <div className="bg-white dark:bg-[#09314F] border border-gray-200/80 dark:border-white/15 rounded-[28px] p-6 sm:p-7 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-5">
               <div>
-                <span className="text-[10px] font-black uppercase tracking-widest text-[#BB9E7F]">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#09314F]/8 dark:bg-[#BB9E7F]/15 text-[10px] font-black uppercase tracking-widest text-[#09314F] dark:text-[#BB9E7F]">
                   {cbt.subject_label} • {cbt.exam_date || cbt.cbt_date}
                 </span>
-                <h2 className="text-xl sm:text-2xl font-black mt-1">
+                <h2 className="text-xl sm:text-2xl font-black text-[#09314F] dark:text-white mt-2">
                   Welcome, {participant?.full_name}
                 </h2>
-                <p className="text-xs text-gray-300 mt-1">
+                <p className="text-xs text-gray-500 dark:text-gray-300 mt-1 leading-relaxed">
                   {attempt?.is_completed
                     ? `You completed this CBT with ${attempt.score} / ${attempt.total_questions} points in ${formatDurationClock(attempt.time_taken_seconds)}. Come back for the next scheduled exam!`
                     : alreadyTakenToday
@@ -611,12 +629,12 @@ export default function BootcampCbt() {
                   <button
                     type="button"
                     onClick={() => setShowReview((p) => !p)}
-                    className="px-5 py-3 bg-white/10 hover:bg-white/20 border border-white/20 rounded-2xl text-xs font-black uppercase tracking-wider"
+                    className="px-5 py-3 bg-[#09314F] hover:bg-[#124b78] text-white dark:bg-white/10 dark:hover:bg-white/20 dark:border dark:border-white/20 rounded-2xl text-xs font-black uppercase tracking-wider shadow-sm transition"
                   >
                     {showReview ? "Hide Answers" : "Review My Answers"}
                   </button>
                 ) : alreadyTakenToday ? (
-                  <span className="px-4 py-2.5 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-200 text-xs font-black uppercase">
+                  <span className="px-4 py-2.5 rounded-2xl bg-amber-50 dark:bg-amber-500/20 border border-amber-200 dark:border-amber-400/40 text-amber-700 dark:text-amber-200 text-xs font-black uppercase">
                     Already Taken Today
                   </span>
                 ) : cbt.is_open ? (
@@ -624,12 +642,12 @@ export default function BootcampCbt() {
                     type="button"
                     disabled={startingTest || cbt.questions_count === 0}
                     onClick={handleStartTest}
-                    className="px-6 py-3.5 bg-gradient-to-r from-[#BB9E7F] to-[#e0c09e] text-[#09314F] font-black text-xs uppercase tracking-widest rounded-2xl shadow-lg disabled:opacity-50"
+                    className="px-6 py-3.5 bg-[#09314F] hover:bg-[#124b78] text-white dark:bg-gradient-to-r dark:from-[#BB9E7F] dark:to-[#e0c09e] dark:text-[#09314F] font-black text-xs uppercase tracking-widest rounded-2xl shadow-lg disabled:opacity-50 transition"
                   >
                     {startingTest ? "Starting..." : "Start CBT Now"}
                   </button>
                 ) : (
-                  <span className="px-4 py-2.5 rounded-xl bg-rose-500/20 border border-rose-400/30 text-rose-200 text-xs font-black uppercase">
+                  <span className="px-4 py-2.5 rounded-2xl bg-rose-50 dark:bg-rose-500/20 border border-rose-200 dark:border-rose-400/30 text-rose-700 dark:text-rose-200 text-xs font-black uppercase">
                     CBT Closed
                   </span>
                 )}
@@ -637,28 +655,28 @@ export default function BootcampCbt() {
             </div>
 
             {/* My Subject Record: This CBT & Previous CBT */}
-            <div className="bg-[#0F2843] border border-white/10 rounded-3xl p-6 space-y-4">
+            <div className="bg-white dark:bg-[#09314F] border border-gray-200/80 dark:border-white/10 rounded-[28px] p-6 shadow-sm space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-black uppercase tracking-wider text-[#BB9E7F]">
+                <h3 className="text-sm font-black uppercase tracking-wider text-[#09314F] dark:text-[#BB9E7F]">
                   Your {record?.subject_label || cbt.subject_label} Record
                 </h3>
-                <span className="text-[11px] text-gray-400 font-semibold">
+                <span className="text-[11px] text-gray-500 dark:text-gray-400 font-semibold">
                   Previous CBT & This CBT
                 </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="p-4 rounded-2xl bg-white/5 border border-white/10">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-gray-400 block">
+                <div className="p-4 rounded-2xl bg-slate-50 dark:bg-white/5 border border-gray-200/70 dark:border-white/10">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 block">
                     Previous CBT
                   </span>
                   {record?.last_week ? (
                     <div className="mt-1.5">
-                      <p className="text-2xl font-black text-white">
+                      <p className="text-2xl font-black text-[#09314F] dark:text-white">
                         {record.last_week.score} / {record.last_week.total_questions}{" "}
                         <span className="text-xs font-bold text-[#BB9E7F]">pts</span>
                       </p>
-                      <p className="text-[11px] text-gray-400 mt-0.5">
+                      <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
                         {record.last_week.title} •{" "}
                         {formatDurationClock(record.last_week.time_taken_seconds)}
                       </p>
@@ -670,23 +688,23 @@ export default function BootcampCbt() {
                   )}
                 </div>
 
-                <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-400/30">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-emerald-300 block">
+                <div className="p-4 rounded-2xl bg-emerald-50/70 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-400/30">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300 block">
                     This CBT
                   </span>
                   {record?.this_week ? (
                     <div className="mt-1.5">
-                      <p className="text-2xl font-black text-white">
+                      <p className="text-2xl font-black text-emerald-900 dark:text-white">
                         {record.this_week.score} / {record.this_week.total_questions}{" "}
-                        <span className="text-xs font-bold text-emerald-300">pts</span>
+                        <span className="text-xs font-bold text-emerald-600 dark:text-emerald-300">pts</span>
                       </p>
-                      <p className="text-[11px] text-emerald-200/80 mt-0.5">
+                      <p className="text-[11px] text-emerald-700/80 dark:text-emerald-200/80 mt-0.5">
                         {record.this_week.title} •{" "}
                         {formatDurationClock(record.this_week.time_taken_seconds)}
                       </p>
                     </div>
                   ) : (
-                    <p className="text-sm font-bold text-gray-300 mt-2">
+                    <p className="text-sm font-bold text-gray-500 dark:text-gray-300 mt-2">
                       Not completed yet
                     </p>
                   )}
@@ -695,19 +713,19 @@ export default function BootcampCbt() {
             </div>
 
             {/* Leaderboard: Top 3 + Your Position right after if #4+ */}
-            <div className="bg-[#0F2843] border border-white/10 rounded-3xl p-6 space-y-4">
+            <div className="bg-white dark:bg-[#09314F] border border-gray-200/80 dark:border-white/10 rounded-[28px] p-6 shadow-sm space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-black uppercase tracking-wider text-white flex items-center gap-2">
-                  <Icon icon="lucide:trophy" className="w-5 h-5 text-amber-400" />
+                <h3 className="text-sm font-black uppercase tracking-wider text-[#09314F] dark:text-white flex items-center gap-2">
+                  <Icon icon="lucide:trophy" className="w-5 h-5 text-amber-500 dark:text-amber-400" />
                   Top Performers — {cbt.title}
                 </h3>
-                <span className="text-[11px] font-bold text-gray-400">
+                <span className="text-[11px] font-bold text-gray-500 dark:text-gray-400">
                   {leaderboard.total_participants} completed
                 </span>
               </div>
 
               {leaderboard.top_three.length === 0 ? (
-                <div className="py-8 text-center text-xs font-bold text-gray-400 bg-black/20 rounded-2xl">
+                <div className="py-8 text-center text-xs font-bold text-gray-500 dark:text-gray-400 bg-slate-50 dark:bg-black/20 rounded-2xl border border-gray-100 dark:border-white/5">
                   No completed submissions yet. Be the first to set the high score!
                 </div>
               ) : (
@@ -725,8 +743,8 @@ export default function BootcampCbt() {
                         key={`${entry.rank}-${entry.participant_id}`}
                         className={`p-4 rounded-2xl border flex items-center justify-between gap-3 ${
                           entry.is_me
-                            ? "bg-amber-400/15 border-amber-400/60"
-                            : "bg-white/5 border-white/10"
+                            ? "bg-amber-50 dark:bg-amber-400/15 border-amber-300 dark:border-amber-400/60"
+                            : "bg-slate-50 dark:bg-white/5 border-gray-200/70 dark:border-white/10"
                         }`}
                       >
                         <div className="flex items-center gap-3 min-w-0">
@@ -736,7 +754,7 @@ export default function BootcampCbt() {
                             #{entry.rank}
                           </span>
                           <div className="min-w-0">
-                            <p className="font-black text-sm text-white truncate flex items-center gap-2">
+                            <p className="font-black text-sm text-gray-900 dark:text-white truncate flex items-center gap-2">
                               <span>{entry.full_name}</span>
                               {entry.is_me && (
                                 <span className="px-2 py-0.5 bg-amber-400 text-black text-[9px] font-black rounded uppercase">
@@ -744,16 +762,16 @@ export default function BootcampCbt() {
                                 </span>
                               )}
                             </p>
-                            <p className="text-[11px] text-gray-400">
+                            <p className="text-[11px] text-gray-500 dark:text-gray-400">
                               Time: {formatDurationClock(entry.time_taken_seconds)}
                             </p>
                           </div>
                         </div>
                         <div className="text-right shrink-0">
-                          <span className="text-lg font-black text-[#BB9E7F]">
+                          <span className="text-lg font-black text-[#09314F] dark:text-[#BB9E7F]">
                             {entry.score}
                           </span>
-                          <span className="text-xs text-gray-400 font-bold">
+                          <span className="text-xs text-gray-500 dark:text-gray-400 font-bold">
                             {" "}
                             / {entry.total_questions} pts
                           </span>
@@ -766,29 +784,29 @@ export default function BootcampCbt() {
                   {showRankFourPlus && (
                     <div
                       data-testid="my-pinned-rank-row"
-                      className="p-4 rounded-2xl border-2 border-[#BB9E7F] bg-[#BB9E7F]/15 flex items-center justify-between gap-3 mt-3"
+                      className="p-4 rounded-2xl border-2 border-[#09314F] dark:border-[#BB9E7F] bg-[#09314F]/5 dark:bg-[#BB9E7F]/15 flex items-center justify-between gap-3 mt-3"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <span className="w-9 h-9 rounded-xl bg-[#BB9E7F] text-[#09314F] flex items-center justify-center font-black text-sm shrink-0">
+                        <span className="w-9 h-9 rounded-xl bg-[#09314F] text-white dark:bg-[#BB9E7F] dark:text-[#09314F] flex items-center justify-center font-black text-sm shrink-0">
                           #{leaderboard.my_entry.rank}
                         </span>
                         <div className="min-w-0">
-                          <p className="font-black text-sm text-white truncate flex items-center gap-2">
+                          <p className="font-black text-sm text-gray-900 dark:text-white truncate flex items-center gap-2">
                             <span>{leaderboard.my_entry.full_name}</span>
-                            <span className="px-2 py-0.5 bg-[#BB9E7F] text-[#09314F] text-[9px] font-black rounded uppercase">
+                            <span className="px-2 py-0.5 bg-[#09314F] text-white dark:bg-[#BB9E7F] dark:text-[#09314F] text-[9px] font-black rounded uppercase">
                               YOUR POSITION
                             </span>
                           </p>
-                          <p className="text-[11px] text-gray-300">
+                          <p className="text-[11px] text-gray-600 dark:text-gray-300">
                             Time: {formatDurationClock(leaderboard.my_entry.time_taken_seconds)}
                           </p>
                         </div>
                       </div>
                       <div className="text-right shrink-0">
-                        <span className="text-lg font-black text-white">
+                        <span className="text-lg font-black text-[#09314F] dark:text-white">
                           {leaderboard.my_entry.score}
                         </span>
-                        <span className="text-xs text-gray-300 font-bold">
+                        <span className="text-xs text-gray-500 dark:text-gray-300 font-bold">
                           {" "}
                           / {leaderboard.my_entry.total_questions} pts
                         </span>
@@ -801,35 +819,48 @@ export default function BootcampCbt() {
 
             {/* Optional Post-Submit Answer Review */}
             {showReview && review.length > 0 && (
-              <div className="bg-[#0F2843] border border-white/10 rounded-3xl p-6 space-y-4">
-                <h3 className="text-sm font-black uppercase tracking-wider text-[#BB9E7F]">
+              <div className="bg-white dark:bg-[#09314F] border border-gray-200/80 dark:border-white/10 rounded-[28px] p-6 shadow-sm space-y-4">
+                <h3 className="text-sm font-black uppercase tracking-wider text-[#09314F] dark:text-[#BB9E7F]">
                   Answer Review
                 </h3>
                 <div className="space-y-4">
                   {review.map((q) => (
                     <div
                       key={q.id}
-                      className={`p-4 rounded-2xl border ${
+                      className={`p-4 sm:p-5 rounded-2xl border ${
                         q.is_correct
-                          ? "bg-emerald-500/10 border-emerald-500/40"
-                          : "bg-rose-500/10 border-rose-500/40"
+                          ? "bg-emerald-50/70 border-emerald-200 dark:bg-emerald-500/10 dark:border-emerald-500/40"
+                          : "bg-rose-50/70 border-rose-200 dark:bg-rose-500/10 dark:border-rose-500/40"
                       }`}
                     >
-                      <p className="text-xs font-black uppercase mb-1 text-gray-300">
+                      <p
+                        className={`text-xs font-black uppercase mb-1.5 ${
+                          q.is_correct
+                            ? "text-emerald-700 dark:text-emerald-300"
+                            : "text-rose-700 dark:text-rose-300"
+                        }`}
+                      >
                         Question {q.number} •{" "}
                         {q.is_correct ? "Correct (+1 pt)" : "Incorrect"}
                       </p>
-                      <p className="text-sm font-bold text-white mb-2">{q.question_text}</p>
-                      <p className="text-xs text-gray-300">
+                      <div className="text-sm font-bold text-gray-900 dark:text-white mb-2.5 leading-relaxed">
+                        <MathRenderer text={q.question_text} />
+                      </div>
+                      <p className="text-xs text-gray-600 dark:text-gray-300">
                         Your Answer:{" "}
-                        <strong className="text-white">{q.selected_option || "Skipped"}</strong>{" "}
+                        <strong className="text-gray-900 dark:text-white">
+                          {q.selected_option || "Skipped"}
+                        </strong>{" "}
                         • Correct Answer:{" "}
-                        <strong className="text-emerald-300">{q.correct_option}</strong>
+                        <strong className="text-emerald-700 dark:text-emerald-300">
+                          {q.correct_option}
+                        </strong>
                       </p>
                       {q.explanation && (
-                        <p className="text-xs text-gray-300 mt-1.5 italic">
-                          Explanation: {q.explanation}
-                        </p>
+                        <div className="text-xs text-gray-600 dark:text-gray-300 mt-2 pt-2 border-t border-black/5 dark:border-white/10 leading-relaxed">
+                          <span className="font-bold text-gray-800 dark:text-gray-200">Explanation: </span>
+                          <MathRenderer text={q.explanation} />
+                        </div>
                       )}
                     </div>
                   ))}
@@ -843,9 +874,9 @@ export default function BootcampCbt() {
         {stage === "test" && currentQuestion && (
           <div className="space-y-5">
             {/* Progress & Navigator */}
-            <div className="bg-[#0F2843] border border-white/10 rounded-3xl p-4 sm:p-5 space-y-3">
-              <div className="flex items-center justify-between text-xs font-bold text-gray-300">
-                <span>
+            <div className="bg-white dark:bg-[#09314F] border border-gray-200/80 dark:border-white/10 rounded-[24px] p-4 sm:p-5 shadow-sm space-y-3">
+              <div className="flex items-center justify-between text-xs font-bold text-gray-500 dark:text-gray-300">
+                <span className="text-[#09314F] dark:text-[#BB9E7F] font-black uppercase tracking-wider">
                   Question {currentIdx + 1} of {questions.length}
                 </span>
                 <span>
@@ -862,12 +893,12 @@ export default function BootcampCbt() {
                       key={q.id}
                       type="button"
                       onClick={() => setCurrentIdx(idx)}
-                      className={`w-8 h-8 rounded-lg text-xs font-black border transition-all ${
+                      className={`w-9 h-9 rounded-xl text-xs font-black border transition-all ${
                         isActive
-                          ? "bg-[#BB9E7F] text-[#09314F] border-[#BB9E7F]"
+                          ? "bg-[#09314F] text-white border-[#09314F] dark:bg-[#BB9E7F] dark:text-[#09314F] dark:border-[#BB9E7F] shadow-md ring-2 ring-[#09314F]/15 dark:ring-[#BB9E7F]/30"
                           : isAnswered
-                          ? "bg-emerald-500/25 text-emerald-200 border-emerald-400/50"
-                          : "bg-white/5 text-gray-400 border-white/10"
+                          ? "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-500/25 dark:text-emerald-200 dark:border-emerald-400/50"
+                          : "bg-slate-50 text-gray-500 border-gray-200 hover:bg-gray-100 dark:bg-white/5 dark:text-gray-400 dark:border-white/10"
                       }`}
                     >
                       {idx + 1}
@@ -878,25 +909,25 @@ export default function BootcampCbt() {
             </div>
 
             {/* Question Card */}
-            <div className="bg-[#0F2843] border border-white/10 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-5">
+            <div className="bg-white dark:bg-[#09314F] border border-gray-200/80 dark:border-white/10 rounded-[28px] p-6 sm:p-8 shadow-lg space-y-5">
               {currentQuestion.passage_text && (
-                <div className="p-4 rounded-2xl bg-black/30 border border-white/10 text-xs sm:text-sm text-gray-200 leading-relaxed whitespace-pre-line">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-[#BB9E7F] block mb-1">
+                <div className="p-4 rounded-2xl bg-slate-50 dark:bg-black/25 border border-gray-200/80 dark:border-white/10 text-xs sm:text-sm text-gray-700 dark:text-gray-200 leading-relaxed">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-[#09314F] dark:text-[#BB9E7F] block mb-1">
                     Passage / Instruction
                   </span>
-                  {currentQuestion.passage_text}
+                  <MathRenderer text={currentQuestion.passage_text} />
                 </div>
               )}
 
-              <h2 className="text-base sm:text-lg font-bold text-white leading-relaxed whitespace-pre-line">
-                {currentQuestion.question_text}
+              <h2 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white leading-relaxed">
+                <MathRenderer text={currentQuestion.question_text} />
               </h2>
 
               {currentQuestion.image_url && (
                 <img
                   src={resolveMediaUrl(currentQuestion.image_url)}
                   alt={`Question ${currentIdx + 1}`}
-                  className="max-h-64 rounded-2xl border border-white/15 object-contain bg-white/5 p-2"
+                  className="max-h-64 rounded-2xl border border-gray-200 dark:border-white/15 object-contain bg-slate-50 dark:bg-white/5 p-2"
                 />
               )}
 
@@ -910,32 +941,34 @@ export default function BootcampCbt() {
                       onClick={() => handleSelectOption(currentQuestion.id, opt.key)}
                       className={`w-full text-left p-4 rounded-2xl border flex items-center gap-3.5 transition-all ${
                         selected
-                          ? "bg-[#BB9E7F]/20 border-[#BB9E7F] text-white"
-                          : "bg-white/5 border-white/10 text-gray-200 hover:bg-white/10"
+                          ? "bg-[#09314F]/5 border-[#09314F] text-[#09314F] ring-2 ring-[#09314F]/10 dark:bg-[#BB9E7F]/20 dark:border-[#BB9E7F] dark:text-white dark:ring-[#BB9E7F]/20 shadow-sm"
+                          : "bg-slate-50 border-gray-200/80 text-gray-800 hover:border-gray-300 dark:bg-white/5 dark:border-white/10 dark:text-gray-200 dark:hover:bg-white/10"
                       }`}
                     >
                       <span
-                        className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-black shrink-0 ${
+                        className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-black shrink-0 transition ${
                           selected
-                            ? "bg-[#BB9E7F] text-[#09314F]"
-                            : "bg-white/10 text-gray-300"
+                            ? "bg-[#09314F] text-white dark:bg-[#BB9E7F] dark:text-[#09314F]"
+                            : "bg-white border border-gray-200 text-gray-700 dark:border-transparent dark:bg-white/10 dark:text-gray-300"
                         }`}
                       >
                         {opt.key}
                       </span>
-                      <span className="text-sm font-medium">{opt.text}</span>
+                      <span className="text-sm font-semibold flex-1">
+                        <MathRenderer text={opt.text} className="exam-option" />
+                      </span>
                     </button>
                   );
                 })}
               </div>
 
               {/* Navigation Footer */}
-              <div className="pt-4 border-t border-white/10 flex items-center justify-between gap-3">
+              <div className="pt-5 border-t border-gray-100 dark:border-white/10 flex items-center justify-between gap-3">
                 <button
                   type="button"
                   disabled={currentIdx === 0}
                   onClick={() => setCurrentIdx((p) => Math.max(0, p - 1))}
-                  className="px-4 py-2.5 rounded-xl bg-white/10 text-xs font-bold disabled:opacity-40"
+                  className="px-4 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-gray-700 dark:bg-white/10 dark:hover:bg-white/15 dark:text-gray-200 text-xs font-bold disabled:opacity-40 transition"
                 >
                   ← Previous
                 </button>
@@ -944,7 +977,7 @@ export default function BootcampCbt() {
                   <button
                     type="button"
                     onClick={() => setCurrentIdx((p) => Math.min(questions.length - 1, p + 1))}
-                    className="px-5 py-2.5 rounded-xl bg-[#BB9E7F] text-[#09314F] text-xs font-black uppercase tracking-wider"
+                    className="px-5 py-2.5 rounded-2xl bg-[#09314F] hover:bg-[#124b78] text-white dark:bg-[#BB9E7F] dark:text-[#09314F] text-xs font-black uppercase tracking-wider shadow-sm transition"
                   >
                     Next →
                   </button>
@@ -952,7 +985,7 @@ export default function BootcampCbt() {
                   <button
                     type="button"
                     onClick={() => setShowSubmitConfirm(true)}
-                    className="px-6 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-black uppercase tracking-wider"
+                    className="px-6 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black uppercase tracking-wider shadow-sm transition"
                   >
                     Submit CBT
                   </button>
@@ -965,7 +998,7 @@ export default function BootcampCbt() {
                 <button
                   type="button"
                   onClick={() => setShowSubmitConfirm(true)}
-                  className="px-5 py-2.5 rounded-xl bg-emerald-600/90 hover:bg-emerald-600 text-white text-xs font-black uppercase tracking-wider"
+                  className="px-5 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black uppercase tracking-wider shadow-sm transition"
                 >
                   Finish & Submit Early
                 </button>
@@ -977,10 +1010,10 @@ export default function BootcampCbt() {
 
       {/* Submit Confirmation Modal */}
       {showSubmitConfirm && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#0F2843] border border-white/15 rounded-3xl p-6 max-w-sm w-full text-center space-y-4 shadow-2xl">
-            <h3 className="text-lg font-black">Submit CBT?</h3>
-            <p className="text-xs text-gray-300">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#09314F] border border-gray-200 dark:border-white/15 rounded-[28px] p-6 max-w-sm w-full text-center space-y-4 shadow-2xl">
+            <h3 className="text-lg font-black text-[#09314F] dark:text-white">Submit CBT?</h3>
+            <p className="text-xs text-gray-600 dark:text-gray-300">
               You answered <strong>{answeredCount}</strong> out of{" "}
               <strong>{questions.length}</strong> questions. Once submitted, you cannot retake this CBT.
             </p>
@@ -988,7 +1021,7 @@ export default function BootcampCbt() {
               <button
                 type="button"
                 onClick={() => setShowSubmitConfirm(false)}
-                className="flex-1 py-2.5 rounded-xl bg-white/10 text-xs font-bold"
+                className="flex-1 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-gray-700 dark:bg-white/10 dark:hover:bg-white/20 dark:text-white text-xs font-bold transition"
               >
                 Review
               </button>
@@ -996,7 +1029,7 @@ export default function BootcampCbt() {
                 type="button"
                 disabled={submittingTest}
                 onClick={handleSubmitTest}
-                className="flex-1 py-2.5 rounded-xl bg-emerald-500 text-white text-xs font-black uppercase"
+                className="flex-1 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black uppercase transition"
               >
                 {submittingTest ? "Submitting..." : "Confirm Submit"}
               </button>

@@ -1,75 +1,259 @@
 /**
- * Supported African & International Country Calling Codes
- * Default: Nigeria (+234), Cameroon (+237), and other prominent regional partners.
+ * Worldwide ITU-T E.164 Country Calling Codes
+ * Priority regional & common destinations appear first, followed by all remaining countries A-Z.
  */
-export const AFRICAN_COUNTRY_CODES = [
-  { code: "+234", country: "Nigeria", flag: "🇳🇬", iso: "NG", placeholder: "8012345678", minLength: 10, maxLength: 11 },
-  { code: "+237", country: "Cameroon", flag: "🇨🇲", iso: "CM", placeholder: "671234567", minLength: 9, maxLength: 9 },
-  { code: "+233", country: "Ghana", flag: "🇬🇭", iso: "GH", placeholder: "241234567", minLength: 9, maxLength: 10 },
-  { code: "+254", country: "Kenya", flag: "🇰🇪", iso: "KE", placeholder: "712345678", minLength: 9, maxLength: 10 },
-  { code: "+27", country: "South Africa", flag: "🇿🇦", iso: "ZA", placeholder: "821234567", minLength: 9, maxLength: 10 },
-  { code: "+250", country: "Rwanda", flag: "🇷🇼", iso: "RW", placeholder: "781234567", minLength: 9, maxLength: 9 },
-  { code: "+256", country: "Uganda", flag: "🇺🇬", iso: "UG", placeholder: "712345678", minLength: 9, maxLength: 9 },
-  { code: "+255", country: "Tanzania", flag: "🇹🇿", iso: "TZ", placeholder: "712345678", minLength: 9, maxLength: 9 },
-  { code: "+232", country: "Sierra Leone", flag: "🇸🇱", iso: "SL", placeholder: "76123456", minLength: 8, maxLength: 8 },
-  { code: "+231", country: "Liberia", flag: "🇱🇷", iso: "LR", placeholder: "77123456", minLength: 7, maxLength: 8 },
-  { code: "+220", country: "Gambia", flag: "🇬🇲", iso: "GM", placeholder: "7012345", minLength: 7, maxLength: 7 },
-  { code: "+229", country: "Benin", flag: "🇧🇯", iso: "BJ", placeholder: "97123456", minLength: 8, maxLength: 8 },
-  { code: "+228", country: "Togo", flag: "🇹🇬", iso: "TG", placeholder: "90123456", minLength: 8, maxLength: 8 },
-  { code: "+225", country: "Côte d'Ivoire", flag: "🇨🇮", iso: "CI", placeholder: "0712345678", minLength: 8, maxLength: 10 },
-  { code: "+221", country: "Senegal", flag: "🇸🇳", iso: "SN", placeholder: "771234567", minLength: 9, maxLength: 9 },
-  { code: "+260", country: "Zambia", flag: "🇿🇲", iso: "ZM", placeholder: "971234567", minLength: 9, maxLength: 9 },
-  { code: "+263", country: "Zimbabwe", flag: "🇿🇼", iso: "ZW", placeholder: "771234567", minLength: 9, maxLength: 9 },
-  { code: "+20", country: "Egypt", flag: "🇪🇬", iso: "EG", placeholder: "1012345678", minLength: 10, maxLength: 10 },
-  { code: "+44", country: "United Kingdom", flag: "🇬🇧", iso: "GB", placeholder: "7911123456", minLength: 10, maxLength: 10 },
-  { code: "+1", country: "USA / Canada", flag: "🇺🇸", iso: "US", placeholder: "5551234567", minLength: 10, maxLength: 10 },
+const PRIORITY_COUNTRY_CODES = [
+  { code: "+234", country: "Nigeria", flag: "🇳🇬", iso: "NG", placeholder: "8012345678" },
+  { code: "+237", country: "Cameroon", flag: "🇨🇲", iso: "CM", placeholder: "671234567" },
+  { code: "+233", country: "Ghana", flag: "🇬🇭", iso: "GH", placeholder: "241234567" },
+  { code: "+254", country: "Kenya", flag: "🇰🇪", iso: "KE", placeholder: "712345678" },
+  { code: "+27", country: "South Africa", flag: "🇿🇦", iso: "ZA", placeholder: "821234567" },
+  { code: "+44", country: "United Kingdom", flag: "🇬🇧", iso: "GB", placeholder: "7911123456" },
+  { code: "+1", country: "United States / Canada", flag: "🇺🇸", iso: "US", placeholder: "5551234567" },
 ];
+
+const GLOBAL_COUNTRY_CODES = [
+  { code: "+93", country: "Afghanistan", flag: "🇦🇫", iso: "AF" },
+  { code: "+355", country: "Albania", flag: "🇦🇱", iso: "AL" },
+  { code: "+213", country: "Algeria", flag: "🇩🇿", iso: "DZ" },
+  { code: "+376", country: "Andorra", flag: "🇦🇩", iso: "AD" },
+  { code: "+244", country: "Angola", flag: "🇦🇴", iso: "AO" },
+  { code: "+1268", country: "Antigua and Barbuda", flag: "🇦🇬", iso: "AG" },
+  { code: "+54", country: "Argentina", flag: "🇦🇷", iso: "AR" },
+  { code: "+374", country: "Armenia", flag: "🇦🇲", iso: "AM" },
+  { code: "+61", country: "Australia", flag: "🇦🇺", iso: "AU" },
+  { code: "+43", country: "Austria", flag: "🇦🇹", iso: "AT" },
+  { code: "+994", country: "Azerbaijan", flag: "🇦🇿", iso: "AZ" },
+  { code: "+1242", country: "Bahamas", flag: "🇧🇸", iso: "BS" },
+  { code: "+973", country: "Bahrain", flag: "🇧🇭", iso: "BH" },
+  { code: "+880", country: "Bangladesh", flag: "🇧🇩", iso: "BD" },
+  { code: "+1246", country: "Barbados", flag: "🇧🇧", iso: "BB" },
+  { code: "+375", country: "Belarus", flag: "🇧🇾", iso: "BY" },
+  { code: "+32", country: "Belgium", flag: "🇧🇪", iso: "BE" },
+  { code: "+501", country: "Belize", flag: "🇧🇿", iso: "BZ" },
+  { code: "+229", country: "Benin", flag: "🇧🇯", iso: "BJ" },
+  { code: "+975", country: "Bhutan", flag: "🇧🇹", iso: "BT" },
+  { code: "+591", country: "Bolivia", flag: "🇧🇴", iso: "BO" },
+  { code: "+387", country: "Bosnia and Herzegovina", flag: "🇧🇦", iso: "BA" },
+  { code: "+267", country: "Botswana", flag: "🇧🇼", iso: "BW" },
+  { code: "+55", country: "Brazil", flag: "🇧🇷", iso: "BR" },
+  { code: "+673", country: "Brunei", flag: "🇧🇳", iso: "BN" },
+  { code: "+359", country: "Bulgaria", flag: "🇧🇬", iso: "BG" },
+  { code: "+226", country: "Burkina Faso", flag: "🇧🇫", iso: "BF" },
+  { code: "+257", country: "Burundi", flag: "🇧🇮", iso: "BI" },
+  { code: "+238", country: "Cabo Verde", flag: "🇨🇻", iso: "CV" },
+  { code: "+855", country: "Cambodia", flag: "🇰🇭", iso: "KH" },
+  { code: "+236", country: "Central African Republic", flag: "🇨🇫", iso: "CF" },
+  { code: "+235", country: "Chad", flag: "🇹🇩", iso: "TD" },
+  { code: "+56", country: "Chile", flag: "🇨🇱", iso: "CL" },
+  { code: "+86", country: "China", flag: "🇨🇳", iso: "CN" },
+  { code: "+57", country: "Colombia", flag: "🇨🇴", iso: "CO" },
+  { code: "+269", country: "Comoros", flag: "🇰🇲", iso: "KM" },
+  { code: "+242", country: "Congo (Republic)", flag: "🇨🇬", iso: "CG" },
+  { code: "+243", country: "Congo (DRC)", flag: "🇨🇩", iso: "CD" },
+  { code: "+506", country: "Costa Rica", flag: "🇨🇷", iso: "CR" },
+  { code: "+225", country: "Côte d'Ivoire", flag: "🇨🇮", iso: "CI" },
+  { code: "+385", country: "Croatia", flag: "🇭🇷", iso: "HR" },
+  { code: "+53", country: "Cuba", flag: "🇨🇺", iso: "CU" },
+  { code: "+357", country: "Cyprus", flag: "🇨🇾", iso: "CY" },
+  { code: "+420", country: "Czech Republic", flag: "🇨🇿", iso: "CZ" },
+  { code: "+45", country: "Denmark", flag: "🇩🇰", iso: "DK" },
+  { code: "+253", country: "Djibouti", flag: "🇩🇯", iso: "DJ" },
+  { code: "+1767", country: "Dominica", flag: "🇩🇲", iso: "DM" },
+  { code: "+1809", country: "Dominican Republic", flag: "🇩🇴", iso: "DO" },
+  { code: "+593", country: "Ecuador", flag: "🇪🇨", iso: "EC" },
+  { code: "+20", country: "Egypt", flag: "🇪🇬", iso: "EG" },
+  { code: "+503", country: "El Salvador", flag: "🇸🇻", iso: "SV" },
+  { code: "+240", country: "Equatorial Guinea", flag: "🇬🇶", iso: "GQ" },
+  { code: "+291", country: "Eritrea", flag: "🇪🇷", iso: "ER" },
+  { code: "+372", country: "Estonia", flag: "🇪🇪", iso: "EE" },
+  { code: "+268", country: "Eswatini", flag: "🇸🇿", iso: "SZ" },
+  { code: "+251", country: "Ethiopia", flag: "🇪🇹", iso: "ET" },
+  { code: "+679", country: "Fiji", flag: "🇫🇯", iso: "FJ" },
+  { code: "+358", country: "Finland", flag: "🇫🇮", iso: "FI" },
+  { code: "+33", country: "France", flag: "🇫🇷", iso: "FR" },
+  { code: "+241", country: "Gabon", flag: "🇬🇦", iso: "GA" },
+  { code: "+220", country: "Gambia", flag: "🇬🇲", iso: "GM" },
+  { code: "+995", country: "Georgia", flag: "🇬🇪", iso: "GE" },
+  { code: "+49", country: "Germany", flag: "🇩🇪", iso: "DE" },
+  { code: "+30", country: "Greece", flag: "🇬🇷", iso: "GR" },
+  { code: "+1473", country: "Grenada", flag: "🇬🇩", iso: "GD" },
+  { code: "+502", country: "Guatemala", flag: "🇬🇹", iso: "GT" },
+  { code: "+224", country: "Guinea", flag: "🇬🇳", iso: "GN" },
+  { code: "+245", country: "Guinea-Bissau", flag: "🇬🇼", iso: "GW" },
+  { code: "+592", country: "Guyana", flag: "🇬🇾", iso: "GY" },
+  { code: "+509", country: "Haiti", flag: "🇭🇹", iso: "HT" },
+  { code: "+504", country: "Honduras", flag: "🇭🇳", iso: "HN" },
+  { code: "+852", country: "Hong Kong", flag: "🇭🇰", iso: "HK" },
+  { code: "+36", country: "Hungary", flag: "🇭🇺", iso: "HU" },
+  { code: "+354", country: "Iceland", flag: "🇮🇸", iso: "IS" },
+  { code: "+91", country: "India", flag: "🇮🇳", iso: "IN" },
+  { code: "+62", country: "Indonesia", flag: "🇮🇩", iso: "ID" },
+  { code: "+98", country: "Iran", flag: "🇮🇷", iso: "IR" },
+  { code: "+964", country: "Iraq", flag: "🇮🇶", iso: "IQ" },
+  { code: "+353", country: "Ireland", flag: "🇮🇪", iso: "IE" },
+  { code: "+972", country: "Israel", flag: "🇮🇱", iso: "IL" },
+  { code: "+39", country: "Italy", flag: "🇮🇹", iso: "IT" },
+  { code: "+1876", country: "Jamaica", flag: "🇯🇲", iso: "JM" },
+  { code: "+81", country: "Japan", flag: "🇯🇵", iso: "JP" },
+  { code: "+962", country: "Jordan", flag: "🇯🇴", iso: "JO" },
+  { code: "+7", country: "Kazakhstan / Russia", flag: "🇷🇺", iso: "RU" },
+  { code: "+686", country: "Kiribati", flag: "🇰🇮", iso: "KI" },
+  { code: "+965", country: "Kuwait", flag: "🇰🇼", iso: "KW" },
+  { code: "+996", country: "Kyrgyzstan", flag: "🇰🇬", iso: "KG" },
+  { code: "+856", country: "Laos", flag: "🇱🇦", iso: "LA" },
+  { code: "+371", country: "Latvia", flag: "🇱🇻", iso: "LV" },
+  { code: "+961", country: "Lebanon", flag: "🇱🇧", iso: "LB" },
+  { code: "+266", country: "Lesotho", flag: "🇱🇸", iso: "LS" },
+  { code: "+231", country: "Liberia", flag: "🇱🇷", iso: "LR" },
+  { code: "+218", country: "Libya", flag: "🇱🇾", iso: "LY" },
+  { code: "+423", country: "Liechtenstein", flag: "🇱🇮", iso: "LI" },
+  { code: "+370", country: "Lithuania", flag: "🇱🇹", iso: "LT" },
+  { code: "+352", country: "Luxembourg", flag: "🇱🇺", iso: "LU" },
+  { code: "+853", country: "Macau", flag: "🇲🇴", iso: "MO" },
+  { code: "+261", country: "Madagascar", flag: "🇲🇬", iso: "MG" },
+  { code: "+265", country: "Malawi", flag: "🇲🇼", iso: "MW" },
+  { code: "+60", country: "Malaysia", flag: "🇲🇾", iso: "MY" },
+  { code: "+960", country: "Maldives", flag: "🇲🇻", iso: "MV" },
+  { code: "+223", country: "Mali", flag: "🇲🇱", iso: "ML" },
+  { code: "+356", country: "Malta", flag: "🇲🇹", iso: "MT" },
+  { code: "+222", country: "Mauritania", flag: "🇲🇷", iso: "MR" },
+  { code: "+230", country: "Mauritius", flag: "🇲🇺", iso: "MU" },
+  { code: "+52", country: "Mexico", flag: "🇲🇽", iso: "MX" },
+  { code: "+373", country: "Moldova", flag: "🇲🇩", iso: "MD" },
+  { code: "+377", country: "Monaco", flag: "🇲🇨", iso: "MC" },
+  { code: "+976", country: "Mongolia", flag: "🇲🇳", iso: "MN" },
+  { code: "+382", country: "Montenegro", flag: "🇲🇪", iso: "ME" },
+  { code: "+212", country: "Morocco", flag: "🇲🇦", iso: "MA" },
+  { code: "+258", country: "Mozambique", flag: "🇲🇿", iso: "MZ" },
+  { code: "+95", country: "Myanmar", flag: "🇲🇲", iso: "MM" },
+  { code: "+264", country: "Namibia", flag: "🇳🇦", iso: "NA" },
+  { code: "+977", country: "Nepal", flag: "🇳🇵", iso: "NP" },
+  { code: "+31", country: "Netherlands", flag: "🇳🇱", iso: "NL" },
+  { code: "+64", country: "New Zealand", flag: "🇳🇿", iso: "NZ" },
+  { code: "+505", country: "Nicaragua", flag: "🇳🇮", iso: "NI" },
+  { code: "+227", country: "Niger", flag: "🇳🇪", iso: "NE" },
+  { code: "+683", country: "Niue", flag: "🇳🇺", iso: "NU" },
+  { code: "+389", country: "North Macedonia", flag: "🇲🇰", iso: "MK" },
+  { code: "+47", country: "Norway", flag: "🇳🇴", iso: "NO" },
+  { code: "+968", country: "Oman", flag: "🇴🇲", iso: "OM" },
+  { code: "+92", country: "Pakistan", flag: "🇵🇰", iso: "PK" },
+  { code: "+970", country: "Palestine", flag: "🇵🇸", iso: "PS" },
+  { code: "+507", country: "Panama", flag: "🇵🇦", iso: "PA" },
+  { code: "+675", country: "Papua New Guinea", flag: "🇵🇬", iso: "PG" },
+  { code: "+595", country: "Paraguay", flag: "🇵🇾", iso: "PY" },
+  { code: "+51", country: "Peru", flag: "🇵🇪", iso: "PE" },
+  { code: "+63", country: "Philippines", flag: "🇵🇭", iso: "PH" },
+  { code: "+48", country: "Poland", flag: "🇵🇱", iso: "PL" },
+  { code: "+351", country: "Portugal", flag: "🇵🇹", iso: "PT" },
+  { code: "+974", country: "Qatar", flag: "🇶🇦", iso: "QA" },
+  { code: "+40", country: "Romania", flag: "🇷🇴", iso: "RO" },
+  { code: "+250", country: "Rwanda", flag: "🇷🇼", iso: "RW" },
+  { code: "+1869", country: "Saint Kitts and Nevis", flag: "🇰🇳", iso: "KN" },
+  { code: "+1758", country: "Saint Lucia", flag: "🇱🇨", iso: "LC" },
+  { code: "+685", country: "Samoa", flag: "🇼🇸", iso: "WS" },
+  { code: "+378", country: "San Marino", flag: "🇸🇲", iso: "SM" },
+  { code: "+239", country: "São Tomé and Príncipe", flag: "🇸🇹", iso: "ST" },
+  { code: "+966", country: "Saudi Arabia", flag: "🇸🇦", iso: "SA" },
+  { code: "+221", country: "Senegal", flag: "🇸🇳", iso: "SN" },
+  { code: "+381", country: "Serbia", flag: "🇷🇸", iso: "RS" },
+  { code: "+248", country: "Seychelles", flag: "🇸🇨", iso: "SC" },
+  { code: "+232", country: "Sierra Leone", flag: "🇸🇱", iso: "SL" },
+  { code: "+65", country: "Singapore", flag: "🇸🇬", iso: "SG" },
+  { code: "+421", country: "Slovakia", flag: "🇸🇰", iso: "SK" },
+  { code: "+386", country: "Slovenia", flag: "🇸🇮", iso: "SI" },
+  { code: "+677", country: "Solomon Islands", flag: "🇸🇧", iso: "SB" },
+  { code: "+252", country: "Somalia", flag: "🇸🇴", iso: "SO" },
+  { code: "+82", country: "South Korea", flag: "🇰🇷", iso: "KR" },
+  { code: "+211", country: "South Sudan", flag: "🇸🇸", iso: "SS" },
+  { code: "+34", country: "Spain", flag: "🇪🇸", iso: "ES" },
+  { code: "+94", country: "Sri Lanka", flag: "🇱🇰", iso: "LK" },
+  { code: "+249", country: "Sudan", flag: "🇸🇩", iso: "SD" },
+  { code: "+597", country: "Suriname", flag: "🇸🇷", iso: "SR" },
+  { code: "+46", country: "Sweden", flag: "🇸🇪", iso: "SE" },
+  { code: "+41", country: "Switzerland", flag: "🇨🇭", iso: "CH" },
+  { code: "+963", country: "Syria", flag: "🇸🇾", iso: "SY" },
+  { code: "+886", country: "Taiwan", flag: "🇹🇼", iso: "TW" },
+  { code: "+992", country: "Tajikistan", flag: "🇹🇯", iso: "TJ" },
+  { code: "+255", country: "Tanzania", flag: "🇹🇿", iso: "TZ" },
+  { code: "+66", country: "Thailand", flag: "🇹🇭", iso: "TH" },
+  { code: "+670", country: "Timor-Leste", flag: "🇹🇱", iso: "TL" },
+  { code: "+228", country: "Togo", flag: "🇹🇬", iso: "TG" },
+  { code: "+676", country: "Tonga", flag: "🇹🇴", iso: "TO" },
+  { code: "+1868", country: "Trinidad and Tobago", flag: "🇹🇹", iso: "TT" },
+  { code: "+216", country: "Tunisia", flag: "🇹🇳", iso: "TN" },
+  { code: "+90", country: "Turkey", flag: "🇹🇷", iso: "TR" },
+  { code: "+993", country: "Turkmenistan", flag: "🇹🇲", iso: "TM" },
+  { code: "+256", country: "Uganda", flag: "🇺🇬", iso: "UG" },
+  { code: "+380", country: "Ukraine", flag: "🇺🇦", iso: "UA" },
+  { code: "+971", country: "United Arab Emirates", flag: "🇦🇪", iso: "AE" },
+  { code: "+598", country: "Uruguay", flag: "🇺🇾", iso: "UY" },
+  { code: "+998", country: "Uzbekistan", flag: "🇺🇿", iso: "UZ" },
+  { code: "+678", country: "Vanuatu", flag: "🇻🇺", iso: "VU" },
+  { code: "+58", country: "Venezuela", flag: "🇻🇪", iso: "VE" },
+  { code: "+84", country: "Vietnam", flag: "🇻🇳", iso: "VN" },
+  { code: "+967", country: "Yemen", flag: "🇾🇪", iso: "YE" },
+  { code: "+260", country: "Zambia", flag: "🇿🇲", iso: "ZM" },
+  { code: "+263", country: "Zimbabwe", flag: "🇿🇼", iso: "ZW" },
+];
+
+export const WORLD_COUNTRY_CODES = [
+  ...PRIORITY_COUNTRY_CODES,
+  ...GLOBAL_COUNTRY_CODES,
+];
+
+// Backward-compatible alias for existing imports across the codebase
+export const AFRICAN_COUNTRY_CODES = WORLD_COUNTRY_CODES;
 
 /**
  * Normalizes phone number into international E.164 format with country code.
- * Strips leading zero from local numbers if country code is selected.
+ * Strips visual formatting and leading trunk zero when combining with a country code.
  *
- * @param {string} countryCode E.g. "+237" or "+234"
+ * @param {string} countryCode E.g. "+237", "+44", "+234"
  * @param {string} localNumber E.g. "671234567" or "08012345678"
- * @returns {string} E.164 formatted string like "+237671234567"
+ * @returns {string} E.164 formatted string like "+447911123456"
  */
 export const formatPhoneWithCountryCode = (countryCode = "+234", localNumber = "") => {
   if (!localNumber) return "";
   const trimmed = String(localNumber).trim();
   if (!trimmed) return "";
 
-  // If user already typed leading +, preserve it cleanly
-  if (trimmed.startsWith("+")) {
-    return trimmed;
+  const hasPlus = trimmed.startsWith("+");
+  const digits = trimmed.replace(/\D/g, "");
+  if (!digits) return "";
+
+  // Preserve explicit E.164 input (+...) or 00... international prefix
+  if (hasPlus) {
+    return `+${digits}`;
+  }
+  if (digits.startsWith("00") && digits.length >= 9) {
+    return `+${digits.slice(2)}`;
   }
 
-  // Check if user already typed the country code without plus (e.g. 237671234567)
-  const cleanCode = countryCode.replace("+", "");
-  if (trimmed.startsWith(cleanCode) && trimmed.length > cleanCode.length + 5) {
-    return `+${trimmed}`;
+  // Avoid double-prefixing if user already typed the country code without '+'
+  const cleanCode = String(countryCode || "+234").replace(/\D/g, "");
+  if (cleanCode && digits.startsWith(cleanCode) && digits.length >= cleanCode.length + 6) {
+    return `+${digits}`;
   }
 
-  // Strip leading 0 from local number (e.g. 080... -> 80..., 069... -> 69...)
-  let cleanLocal = trimmed;
-  if (cleanLocal.startsWith("0")) {
-    cleanLocal = cleanLocal.substring(1);
-  }
+  // Strip a single leading local trunk zero (e.g. 080... -> 80..., 079... -> 79...)
+  const cleanLocal = digits.startsWith("0") ? digits.slice(1) : digits;
 
-  return `${countryCode}${cleanLocal}`;
+  return `+${cleanCode}${cleanLocal}`;
 };
 
 /**
  * Extracts country code and local number from an existing phone string.
  *
- * @param {string} fullPhone E.g. "+237671234567" or "08012345678"
+ * @param {string} fullPhone E.g. "+447911123456" or "08012345678"
  * @returns {{ countryCode: string, localNumber: string }}
  */
 export const parsePhoneAndCountryCode = (fullPhone = "") => {
   if (!fullPhone) return { countryCode: "+234", localNumber: "" };
-  const trimmed = String(fullPhone).trim();
+  const trimmed = String(fullPhone).trim().replace(/[\s\-().]/g, "");
 
-  // Sort country codes by length descending so +234, +237 match before +27
-  const sorted = [...AFRICAN_COUNTRY_CODES].sort((a, b) => b.code.length - a.code.length);
+  // Sort country codes by length descending so +1876/+234/+237 match before +1/+27/+7
+  const sorted = [...WORLD_COUNTRY_CODES].sort((a, b) => b.code.length - a.code.length);
 
   for (const c of sorted) {
     if (trimmed.startsWith(c.code)) {
@@ -79,7 +263,7 @@ export const parsePhoneAndCountryCode = (fullPhone = "") => {
       };
     }
     const cleanCode = c.code.replace("+", "");
-    if (trimmed.startsWith(cleanCode) && trimmed.length >= cleanCode.length + 7) {
+    if (trimmed.startsWith(cleanCode) && trimmed.length >= cleanCode.length + 6) {
       return {
         countryCode: c.code,
         localNumber: trimmed.slice(cleanCode.length),
@@ -87,7 +271,6 @@ export const parsePhoneAndCountryCode = (fullPhone = "") => {
     }
   }
 
-  // Default to Nigeria +234
   return {
     countryCode: "+234",
     localNumber: trimmed.startsWith("0") ? trimmed.slice(1) : trimmed,
@@ -95,15 +278,33 @@ export const parsePhoneAndCountryCode = (fullPhone = "") => {
 };
 
 /**
- * Validates international phone number length and format.
- *
- * @param {string} countryCode
- * @param {string} localNumber
- * @returns {boolean}
+ * Validates international phone number length when paired with a country code (ITU E.164: 7-15 total digits).
  */
 export const isValidPhoneNumber = (countryCode, localNumber) => {
   if (!localNumber || !String(localNumber).trim()) return false;
-  const digits = String(localNumber).replace(/[^0-9]/g, "");
-  // An international phone local part typically has 7 to 13 digits
-  return digits.length >= 7 && digits.length <= 14;
+  const localDigits = String(localNumber).replace(/\D/g, "");
+  if (localDigits.length < 4 || localDigits.length > 14) return false;
+
+  const formatted = formatPhoneWithCountryCode(countryCode, localNumber);
+  const totalDigits = formatted.replace(/\D/g, "");
+  return totalDigits.length >= 7 && totalDigits.length <= 15;
+};
+
+/**
+ * Validates a free-text international or local phone string (matches backend PhoneNumber::VALIDATION_REGEX).
+ */
+export const isValidInternationalPhone = (rawPhone) => {
+  if (!rawPhone || !String(rawPhone).trim()) return false;
+  const trimmed = String(rawPhone).trim();
+  const hasPlus = trimmed.startsWith("+");
+  const digits = trimmed.replace(/\D/g, "");
+  if (!digits) return false;
+
+  if (hasPlus) {
+    return /^[1-9][0-9]{6,14}$/.test(digits);
+  }
+  if (digits.startsWith("00") && digits.length >= 9) {
+    return /^[1-9][0-9]{6,14}$/.test(digits.slice(2));
+  }
+  return digits.length >= 7 && digits.length <= 15;
 };
