@@ -792,6 +792,54 @@ export default function BootcampCbt() {
                     }
                   />
 
+                  {attempt?.is_completed && (
+                    <section
+                      aria-label="Your answer breakdown"
+                      className="bg-white dark:bg-[#09314F] border border-gray-200/80 dark:border-white/15 rounded-[28px] p-5 sm:p-6 shadow-sm"
+                    >
+                      <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
+                        <h3 className="text-sm font-black text-[#09314F] dark:text-white">
+                          Answer breakdown
+                        </h3>
+                        <span className="text-xs text-gray-500 dark:text-gray-300">
+                          {attempt.total_questions} total questions
+                        </span>
+                      </div>
+                      {attempt.answer_breakdown ? (
+                        <dl className="grid grid-cols-3 gap-2 text-center">
+                          {[
+                            [
+                              "Correct",
+                              "correct",
+                              "bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-200",
+                            ],
+                            [
+                              "Wrong",
+                              "wrong",
+                              "bg-rose-50 text-rose-800 dark:bg-rose-500/15 dark:text-rose-200",
+                            ],
+                            [
+                              "Skipped",
+                              "skipped",
+                              "bg-gray-100 text-gray-700 dark:bg-white/10 dark:text-gray-200",
+                            ],
+                          ].map(([label, field, color]) => (
+                            <div key={field} className={`rounded-xl p-2.5 ${color}`}>
+                              <dt className="text-xs font-semibold">{label}</dt>
+                              <dd className="text-xl font-black tabular-nums">
+                                {attempt.answer_breakdown[field]}
+                              </dd>
+                            </div>
+                          ))}
+                        </dl>
+                      ) : (
+                        <p className="text-xs text-gray-600 dark:text-gray-300">
+                          The answer breakdown is unavailable for this attempt.
+                        </p>
+                      )}
+                    </section>
+                  )}
+
                   {/* My Subject Record: This CBT & Previous CBT */}
                   <div className="bg-white dark:bg-[#09314F] border border-gray-200/80 dark:border-white/10 rounded-[28px] p-6 shadow-sm space-y-4">
                     <div className="flex items-center justify-between">

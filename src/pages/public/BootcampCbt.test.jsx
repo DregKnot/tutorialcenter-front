@@ -256,17 +256,18 @@ describe("BootcampCbt public page", () => {
           attempt: {
             id: 99,
             score: 0,
-            total_questions: 1,
+            total_questions: 2,
             time_taken_seconds: 45,
+            answer_breakdown: { correct: 0, wrong: 1, skipped: 1 },
             is_completed: true,
           },
           already_taken_today: true,
-          today_attempt: { cbt_id: 5, title: "Week 2 - JAMB Mathematics", score: 0, total_questions: 1 },
+          today_attempt: { cbt_id: 5, title: "Week 2 - JAMB Mathematics", score: 0, total_questions: 2 },
           record: {
             subject_track: "jamb_maths",
             subject_label: "JAMB Mathematics",
             last_week: null,
-            this_week: { title: "Week 2 - JAMB Mathematics", score: 0, total_questions: 1, time_taken_seconds: 45 },
+            this_week: { title: "Week 2 - JAMB Mathematics", score: 0, total_questions: 2, time_taken_seconds: 45 },
           },
           leaderboard: { top_three: [], my_entry: null, total_participants: 1 },
           review: [
@@ -278,6 +279,14 @@ describe("BootcampCbt public page", () => {
               correct_option: "A",
               is_correct: false,
               explanation: "Cross-multiply: $12 \\times x = 7 \\times 60$, so $x = 35$.",
+            },
+            {
+              id: 2,
+              number: 2,
+              question_text: "A skipped example",
+              selected_option: null,
+              correct_option: "B",
+              is_correct: false,
             },
           ],
         },
@@ -294,6 +303,12 @@ describe("BootcampCbt public page", () => {
       target: { value: "1234" },
     });
     fireEvent.click(screen.getByRole("button", { name: /Continue to My Record & CBT/i }));
+
+    const breakdown = await screen.findByRole("region", { name: /Your answer breakdown/i });
+    expect(breakdown).toHaveTextContent("2 total questions");
+    expect(breakdown).toHaveTextContent(/Correct\s*0/i);
+    expect(breakdown).toHaveTextContent(/Wrong\s*1/i);
+    expect(breakdown).toHaveTextContent(/Skipped\s*1/i);
 
     fireEvent.click(await screen.findByRole("button", { name: /Review My Answers/i }));
 
