@@ -86,6 +86,80 @@ export function getFreeGrantLabel(payment) {
   return "FREE GRANT";
 }
 
+function billingCycleMonths(cycle) {
+  if (cycle === "quarterly") return 3;
+  if (cycle === "semi_annual") return 6;
+  if (cycle === "annual") return 12;
+  return 1;
+}
+
+function addMonthsCalendar(dateInput, months) {
+  const d = new Date(dateInput);
+  if (Number.isNaN(d.getTime())) return null;
+  d.setMonth(d.getMonth() + months);
+  return d;
+}
+
+export function classifyPaymentType(payment, allPayments = []) {
+  if (!payment || !payment.enrollment || !payment.student) return "New Payment";
+
+  const studentId = payment.student.id;
+  const courseId = payment.enrollment.course_id;
+  const status = String(payment.status || "").toLowerCase();
+
+  const relatedPayments = (Array.isArray(allPayments) ? allPayments : [])
+    .filter(
+      (p) =>
+        p.student?.id === studentId &&
+        p.enrollment?.course_id === courseId &&
+        String(p.status || "").toLowerCase() === "successful"
+    )
+    .sort((a, b) => {
+      const diff =
+        new Date(a.paid_at || a.created_at).getTime() -
+        new Date(b.paid_at || b.created_at).getTime();
+      return diff !== 0 ? diff : Number(a.id || 0) - Number(b.id || 0);
+    });
+
+  if (status !== "successful") {
+    if (!relatedPayments.length) return "New Payment";
+    const priorEndDateRaw =
+      payment.meta?.previous_end_date ||
+      payment.meta?.bank_transfer?.previous_end_date ||
+      payment.enrollment?.end_date;
+    const attemptAt = new Date(payment.paid_at || payment.created_at);
+    return priorEndDateRaw && attemptAt <= new Date(priorEndDateRaw)
+      ? "Renewal - Upfront"
+      : "Renewal - Due";
+  }
+
+  const currentIndex = relatedPayments.findIndex((p) => p.id === payment.id);
+  if (currentIndex <= 0) return "New Payment";
+
+  const currentPaidAt = new Date(payment.paid_at || payment.created_at);
+  const snapshotPrevEndDate =
+    payment.meta?.previous_end_date || payment.meta?.bank_transfer?.previous_end_date;
+
+  if (snapshotPrevEndDate) {
+    return currentPaidAt <= new Date(snapshotPrevEndDate)
+      ? "Renewal - Upfront"
+      : "Renewal - Due";
+  }
+
+  let coveredUntil = null;
+  for (let i = 0; i < currentIndex; i += 1) {
+    const prev = relatedPayments[i];
+    const paidDate = new Date(prev.paid_at || prev.created_at);
+    const baseDate = coveredUntil && paidDate <= coveredUntil ? coveredUntil : paidDate;
+    coveredUntil = addMonthsCalendar(baseDate, billingCycleMonths(prev.billing_cycle));
+  }
+
+  if (coveredUntil && currentPaidAt <= coveredUntil) {
+    return "Renewal - Upfront";
+  }
+  return "Renewal - Due";
+}
+
 // Return the view from a hook so the responsive layout's two copies share one
 // queue and one submission lock, rather than mounting two independent reviewers.
 function useBankTransferReview({ enabled, token, canReview, onReviewed }) {
@@ -812,61 +886,40 @@ export default function AdminPaymentHistory() {
   };
 
   // ─── Payment Type Classifier ───────────────────────────────────────────────
-  const getPaymentType = useCallback((payment, allPayments) => {
-    if (!payment || !payment.enrollment || !payment.student) return "New Payment";
+  const getPaymentType = useCallback(
+    (payment, allPayments) => classifyPaymentType(payment, allPayments),
+    []
+  );
 
-    const studentId = payment.student.id;
-    const courseId = payment.enrollment.course_id;
-
-    const relatedPayments = allPayments.filter(
-      (p) =>
-        p.student?.id === studentId &&
-        p.enrollment?.course_id === courseId &&
-        p.status?.toLowerCase() === "successful"
-    );
-
-    relatedPayments.sort(
-      (a, b) =>
-        new Date(a.paid_at || a.created_at) - new Date(b.paid_at || b.created_at)
-    );
-
-    const currentIndex = relatedPayments.findIndex((p) => p.id === payment.id);
-
-    if (currentIndex <= 0) {
-      return "New Payment";
-    }
-
-    const prevPayment = relatedPayments[currentIndex - 1];
-    const prevEndDate = prevPayment.enrollment?.end_date;
-    const currentPaidAt = payment.paid_at || payment.created_at;
-
-    if (prevEndDate && new Date(currentPaidAt) <= new Date(prevEndDate)) {
-      return "Renewal - Upfront";
-    } else {
-      return "Renewal - Due";
-    }
-  }, []);
-
-  // ─── Timeframe Filtering ───────────────────────────────────────────────────
+  // ─── Timeframe Filtering & Effective Date Ordering ─────────────────────────
   const timeframePayments = useMemo(() => {
-    if (timeframe === "all") return payments;
     const now = new Date();
-    return payments.filter((p) => {
-      const pDate = new Date(p.paid_at || p.created_at);
-      if (timeframe === "today") {
-        return pDate.toDateString() === now.toDateString();
-      }
-      if (timeframe === "week") {
-        const weekAgo = new Date();
-        weekAgo.setDate(now.getDate() - 7);
-        return pDate >= weekAgo;
-      }
-      if (timeframe === "month") {
-        const monthAgo = new Date();
-        monthAgo.setMonth(now.getMonth() - 1);
-        return pDate >= monthAgo;
-      }
-      return true;
+    const list =
+      timeframe === "all"
+        ? [...payments]
+        : payments.filter((p) => {
+            const pDate = new Date(p.paid_at || p.created_at);
+            if (timeframe === "today") {
+              return pDate.toDateString() === now.toDateString();
+            }
+            if (timeframe === "week") {
+              const weekAgo = new Date();
+              weekAgo.setDate(now.getDate() - 7);
+              return pDate >= weekAgo;
+            }
+            if (timeframe === "month") {
+              const monthAgo = new Date();
+              monthAgo.setMonth(now.getMonth() - 1);
+              return pDate >= monthAgo;
+            }
+            return true;
+          });
+
+    return list.sort((a, b) => {
+      const diff =
+        new Date(b.paid_at || b.created_at).getTime() -
+        new Date(a.paid_at || a.created_at).getTime();
+      return diff !== 0 ? diff : Number(b.id || 0) - Number(a.id || 0);
     });
   }, [payments, timeframe]);
 
