@@ -27,13 +27,13 @@ jest.mock("../../../context/StaffAuthContext", () => ({
   useStaffAuth: () => ({ logout: jest.fn() }),
 }));
 
-describe("StaffSidebar Help link", () => {
+describe("StaffSidebar Help item", () => {
   beforeEach(() => {
     localStorage.clear();
   });
 
   test.each(["admin", "coo", "csa", "moderator"])(
-    "shows Help link to /staffs/help for %s role",
+    "renders Help as non-clickable with Soon badge for %s role",
     (role) => {
       localStorage.setItem("staff_role", role);
       localStorage.setItem(
@@ -50,8 +50,10 @@ describe("StaffSidebar Help link", () => {
         />
       );
 
-      const helpLink = screen.getByRole("link", { name: "Help" });
-      expect(helpLink).toHaveAttribute("href", "/staffs/help");
+      expect(screen.queryByRole("link", { name: /Help/i })).not.toBeInTheDocument();
+      expect(screen.getByTitle("Help (Soon)")).toBeInTheDocument();
+      expect(screen.getByText("Help")).toBeInTheDocument();
+      expect(screen.getByText("Soon")).toBeInTheDocument();
     }
   );
 });
