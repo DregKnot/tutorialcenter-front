@@ -10,7 +10,18 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   EyeIcon,
+  PencilSquareIcon,
 } from "@heroicons/react/24/outline";
+import { isReadOnlyStaff } from "../../../utils/roleUtils.js";
+
+function getNormalizedStaffRole() {
+  const raw = localStorage.getItem("staff_role") || "";
+  try {
+    return String(JSON.parse(raw) || "").toLowerCase().trim();
+  } catch {
+    return raw.toLowerCase().trim();
+  }
+}
 
 export default function AdminGuardianManagement() {
   const [guardians, setGuardians] = useState([]);
@@ -18,6 +29,7 @@ export default function AdminGuardianManagement() {
   const [searchQuery, setSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedGuardian, setSelectedGuardian] = useState(null);
+  const [editModalRequested, setEditModalRequested] = useState(false);
   const [selectedStudentId, setSelectedStudentId] = useState(null);
   const [stats, setStats] = useState([
     { label: "Total Guardians", value: 0, icon: UserGroupIcon, bg: "bg-blue-100", color: "text-blue-600" },
@@ -29,6 +41,24 @@ export default function AdminGuardianManagement() {
     "http://tutorialcenter-back.test" ||
     "http://localhost:8000";
   const token = localStorage.getItem("staff_token");
+  const staffRole = getNormalizedStaffRole();
+  const canEditGuardian = staffRole === "admin" && !isReadOnlyStaff(staffRole);
+
+  const openGuardianModal = (guardian, editMode = false) => {
+    setEditModalRequested(Boolean(editMode && canEditGuardian));
+    setSelectedGuardian(guardian);
+  };
+
+  const handleGuardianUpdated = (updatedGuardian) => {
+    if (!updatedGuardian?.id) return;
+    setEditModalRequested(false);
+    setGuardians((prev) =>
+      prev.map((item) => (item.id === updatedGuardian.id ? { ...item, ...updatedGuardian } : item))
+    );
+    setSelectedGuardian((prev) =>
+      prev?.id === updatedGuardian.id ? { ...prev, ...updatedGuardian } : prev
+    );
+  };
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -131,10 +161,10 @@ export default function AdminGuardianManagement() {
            {/* Desktop Table Header (Hidden on Mobile) */}
            <div className="hidden md:grid md:grid-cols-12 items-center bg-[#09314F] px-6 py-4 rounded-2xl text-white font-black text-xs uppercase tracking-wider shadow-md">
               <div className="col-span-3">Guardian Name</div>
-              <div className="col-span-3 text-center">Email</div>
+              <div className="col-span-2 text-center">Email</div>
               <div className="col-span-2 text-center">Phone Number</div>
               <div className="col-span-2 text-center">Students Enrolled</div>
-              <div className="col-span-2 text-right pr-2">Action</div>
+              <div className="col-span-3 text-right pr-2">Action</div>
            </div>
 
            {/* Rows List */}
@@ -154,7 +184,7 @@ export default function AdminGuardianManagement() {
                       {/* DESKTOP ROW */}
                       <div className="hidden md:grid md:grid-cols-12 items-center bg-white dark:bg-gray-800/60 px-6 py-4 rounded-2xl border border-gray-100 dark:border-gray-700/50 shadow-sm hover:shadow-md transition-all group">
                          <div 
-                           onClick={() => setSelectedGuardian(guardian)}
+                           onClick={() => openGuardianModal(guardian, false)}
                            className="col-span-3 flex items-center gap-3.5 min-w-0 cursor-pointer group/name"
                            title="Click to view details"
                          >
@@ -166,7 +196,7 @@ export default function AdminGuardianManagement() {
                             </span>
                          </div>
                          
-                         <div className="col-span-3 text-center font-medium text-gray-500 dark:text-gray-400 text-xs truncate px-2" title={guardian.email}>
+                         <div className="col-span-2 text-center font-medium text-gray-500 dark:text-gray-400 text-xs truncate px-2" title={guardian.email}>
                             {guardian.email || "N/A"}
                          </div>
                          
@@ -180,11 +210,22 @@ export default function AdminGuardianManagement() {
                             </span>
                          </div>
 
-                         <div className="col-span-2 flex justify-end">
+                         <div className="col-span-3 flex justify-end gap-2">
+                            {canEditGuardian && (
+                              <button
+                                type="button"
+                                onClick={() => openGuardianModal(guardian, true)}
+                                className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#BB9E7F] hover:bg-[#a68a6b] text-[#09314F] rounded-xl text-xs font-black transition-all shadow-sm active:scale-95 cursor-pointer"
+                                title="Edit Guardian"
+                              >
+                                <PencilSquareIcon className="w-4 h-4" />
+                                <span>Edit</span>
+                              </button>
+                            )}
                             <button
                               type="button"
-                              onClick={() => setSelectedGuardian(guardian)}
-                              className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#09314F] hover:bg-[#0F2843] text-white rounded-xl text-xs font-bold transition-all shadow-sm active:scale-95 cursor-pointer"
+                              onClick={() => openGuardianModal(guardian, false)}
+                              className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#09314F] hover:bg-[#0F2843] text-white rounded-xl text-xs font-bold transition-all shadow-sm active:scale-95 cursor-pointer whitespace-nowrap"
                               title="View Details"
                             >
                               <EyeIcon className="w-4 h-4" />
@@ -196,7 +237,7 @@ export default function AdminGuardianManagement() {
                       {/* MOBILE CARD VIEW */}
                       <div className="block md:hidden bg-white dark:bg-gray-800 p-4 rounded-2xl border border-gray-100 dark:border-gray-700/60 shadow-sm">
                         <div 
-                          onClick={() => setSelectedGuardian(guardian)}
+                          onClick={() => openGuardianModal(guardian, false)}
                           className="flex items-center justify-between gap-3 mb-3 cursor-pointer"
                         >
                           <div className="flex items-center gap-3 min-w-0">
@@ -223,14 +264,26 @@ export default function AdminGuardianManagement() {
                           </div>
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={() => setSelectedGuardian(guardian)}
-                          className="w-full mt-3 py-2.5 bg-[#09314F] hover:bg-[#0F2843] text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer"
-                        >
-                          <EyeIcon className="w-4 h-4" />
-                          <span>View Details</span>
-                        </button>
+                        <div className="flex items-center gap-2 mt-3">
+                          {canEditGuardian && (
+                            <button
+                              type="button"
+                              onClick={() => openGuardianModal(guardian, true)}
+                              className="flex-1 py-2.5 bg-[#BB9E7F] hover:bg-[#a68a6b] text-[#09314F] rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer"
+                            >
+                              <PencilSquareIcon className="w-4 h-4" />
+                              <span>Edit</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => openGuardianModal(guardian, false)}
+                            className="flex-1 py-2.5 bg-[#09314F] hover:bg-[#0F2843] text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer"
+                          >
+                            <EyeIcon className="w-4 h-4" />
+                            <span>View Details</span>
+                          </button>
+                        </div>
                       </div>
                     </div>
                   );
@@ -264,7 +317,12 @@ export default function AdminGuardianManagement() {
       <GuardianDetailsModal
         guardian={selectedGuardian}
         isOpen={!!selectedGuardian}
-        onClose={() => setSelectedGuardian(null)}
+        initialEditMode={editModalRequested}
+        onClose={() => {
+          setSelectedGuardian(null);
+          setEditModalRequested(false);
+        }}
+        onUpdate={handleGuardianUpdated}
         onViewStudent={(studentId) => {
           setSelectedStudentId(studentId);
         }}
