@@ -10,6 +10,7 @@ import ReviewSelectionModal from "./ReviewSelectionModal";
 import TrainingDurationModal from "./TrainingDurationModal";
 import PaymentMethodModal from "./PaymentMethodModal";
 import { clearDashboardCache } from "../../../utils/dashboardCache.js";
+import { normalizeBillingCycle } from "../../../utils/billingCycle.js";
 
 const API_BASE_URL = process.env.REACT_APP_API_URL || "http://tutorialcenter-back.test" || "http://localhost:8000";
 
@@ -221,13 +222,25 @@ export default function AddTraining({ onBack, onSuccess, onRenewCourse }) {
             enrollmentId: enrollment.course_enrollment_id,
             courseName: course.title || `Course #${course.id}`,
             amount: enrollment.cost,
-            billingCycle: selectedDurations[course.id] || "monthly",
+            billingCycle:
+              normalizeBillingCycle(
+                enrollment?.billing_cycle || selectedDurations[course.id]
+              ) || "monthly",
             subjects: subjectIdsFor(course.id),
           };
         })
         .filter(Boolean),
     [selectedCourses, enrollments, selectedDurations, subjectIdsFor]
   );
+
+  const selectedDurationLabel = useMemo(() => {
+    const cycles = Array.from(
+      new Set(bankEnrollments.map((item) => item.billingCycle).filter(Boolean))
+    );
+    if (cycles.length === 1) return cycles[0].replace("_", "-");
+    if (cycles.length > 1) return "Multiple Plans";
+    return undefined;
+  }, [bankEnrollments]);
 
   const handlePaymentSuccess = async (response) => {
     if (!student || !selectedCourses.length || processing) return;
@@ -511,6 +524,7 @@ export default function AddTraining({ onBack, onSuccess, onRenewCourse }) {
       <PaymentMethodModal
         isOpen={currentStep === "payment"}
         onClose={() => setCurrentStep("selection")}
+        selectedDuration={selectedDurationLabel}
         amount={totalAmount}
         email={student?.email}
         metadata={paystackMetadata}
