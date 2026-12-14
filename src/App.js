@@ -66,6 +66,7 @@ const StaffDashboard = lazy(() => import("./pages/staffs/admin/StaffDashboard.js
 const StaffRegistration = lazy(() => import("./pages/staffs/admin/StaffRegistration.jsx"));
 const StaffManagement = lazy(() => import("./pages/staffs/admin/StaffManagement.jsx"));
 const AdminPaymentHistory = lazy(() => import("./pages/staffs/admin/AdminPaymentHistory.jsx"));
+const AdminHelp = lazy(() => import("./pages/staffs/admin/AdminHelp.jsx"));
 const AdminAssessments = lazy(() => import("./pages/staffs/admin/AdminAssessments.jsx"));
 const TutorDashboard = lazy(() => import("./pages/staffs/tutor/TutorDashboard.jsx"));
 const TutorMasterClass = lazy(() => import("./pages/staffs/tutor/TutorMasterClass.jsx"));
@@ -338,6 +339,7 @@ function App() {
               <Route path="/staffs/manage-exams/:bodyId/subjects/:subjectId/years" element={<ExamYearList />} />
               <Route path="/staffs/manage-exams/:bodyId/subjects/:subjectId/years/:yearId/questions" element={<ExamQuestionList />} />
               <Route path="/staffs/payments" element={<AdminPaymentHistory />} />
+              <Route path="/staffs/help" element={<AdminHelp />} />
             </Route>
 
             {/* Catch-all Not Found Route */}
