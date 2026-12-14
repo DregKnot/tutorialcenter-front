@@ -12,6 +12,7 @@ import {
 import ReactQuill from "react-quill-new";
 import "react-quill-new/dist/quill.snow.css";
 import SymbolPicker from "../../../../common/SymbolPicker";
+import MathRenderer, { LiveMathPreview } from "../../../../common/MathRenderer";
 import {
   uploadExamImage,
   sanitizeExamHtml,
@@ -21,151 +22,6 @@ import {
   combineExplanationTextAndImage
 } from "../../../../../utils/examImageUploader";
 
-const superscriptMap = {
-  '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹',
-  '+': '⁺', '-': '⁻', '=': '⁼', '(': '⁽', ')': '⁾', 'n': 'ⁿ', 'i': 'ⁱ', 'x': 'ˣ', 'y': 'ʸ', 'a': 'ᵃ', 'b': 'ᵇ',
-  'c': 'ᶜ', 'd': 'ᵈ', 'e': 'ᵉ', 'f': 'ᶠ', 'g': 'ᵍ', 'h': 'ʰ', 'j': 'ʲ', 'k': 'ᵏ', 'l': 'ˡ', 'm': 'ᵐ', 'o': 'ᵒ',
-  'p': 'ᵖ', 'r': 'ʳ', 's': 'ˢ', 't': 'ᵗ', 'u': 'ᵘ', 'v': 'ᵛ', 'w': 'ʷ', 'z': 'ᶻ',
-  'A': 'ᴬ', 'B': 'ᴮ', 'D': 'ᴰ', 'E': 'ᴱ', 'G': 'ᴳ', 'H': 'ᴴ', 'I': 'ᴵ', 'J': 'ᴶ', 'K': 'ᴲ', 'L': 'ᴸ', 'M': 'ᴹ',
-  'N': 'ᴺ', 'O': 'ᴼ', 'P': 'ᴾ', 'R': 'ᴿ', 'T': 'ᵀ', 'U': 'ᵁ', 'V': 'ⱽ', 'W': 'ᵂ'
-};
-
-const subscriptMap = {
-  '0': '₀', '1': '₁', '2': '₂', '3': '₃', '4': '₄', '5': '₅', '6': '₆', '7': '₇', '8': '₈', '9': '₉',
-  '+': '₊', '-': '₋', '=': '₌', '(': '₍', ')': '₎', 'x': 'ₓ', 'y': 'ᵧ', 'a': 'ₐ', 'e': 'ₑ', 'h': 'ₕ',
-  'i': 'ᵢ', 'j': 'ⱼ', 'k': 'ₖ', 'l': 'ₗ', 'm': 'ₘ', 'n': 'ₙ', 'o': 'ₒ', 'p': 'ₚ', 'r': 'ᵣ', 's': 'ₛ',
-  't': 'ₜ', 'u': 'ᵤ', 'v': 'ᵥ'
-};
-
-const makeUnicodeFraction = (num, den) => {
-  const commonFractions = {
-    '1/2': '½', '1/3': '⅓', '2/3': '⅔', '1/4': '¼', '3/4': '¾',
-    '1/5': '⅕', '2/5': '⅖', '3/5': '⅗', '4/5': '⅘', '1/6': '⅙',
-    '5/6': '⅚', '1/7': '⅐', '1/8': '⅛', '3/8': '⅜', '5/8': '⅝',
-    '7/8': '⅞', '1/9': '⅑', '1/10': '⅒'
-  };
-
-  const key = `${num}/${den}`;
-  if (commonFractions[key]) {
-    return commonFractions[key];
-  }
-
-  // Convert to high-fidelity unicode fraction using superscripts and fractional slash
-  const convertedNum = num.split('').map(char => superscriptMap[char] || char).join('');
-  const convertedDen = den.split('').map(char => subscriptMap[char] || char).join('');
-  return `${convertedNum}⁄${convertedDen}`;
-};
-
-const transformTextContent = (text) => {
-  if (!text) return text;
-  let result = text;
-
-  // SKIP transformation if there are 3+ consecutive underscores (fill-in-the-blank pattern)
-  if (/_{3,}/.test(result)) {
-    return result;
-  }
-
-  // 1. Convert LaTeX Fractions \frac{num}{den} and \frac12
-  result = result.replace(/\\frac\s*\{([^}]+)\}\s*\{([^}]+)\}/g, (match, num, den) => {
-    return makeUnicodeFraction(num.trim(), den.trim());
-  });
-  result = result.replace(/\\frac\s*([a-zA-Z0-9])\s*([a-zA-Z0-9])/g, (match, num, den) => {
-    return makeUnicodeFraction(num.trim(), den.trim());
-  });
-
-  // 2. Strip LaTeX text unit formatting wraps like \text{ m} or \mathrm{ m}
-  result = result.replace(/\\(text|mathrm)\s*\{([^}]+)\}/g, '$2');
-
-  // 2. Common LaTeX/scientific symbols mapping
-  const latexMap = {
-    '\\^\\\\circ': '°',
-    '\\^\\{?\\\\circ\\}?': '°',
-    '\\\\circ': '°',
-    '\\\\degree': '°',
-    '\\\\pi': 'π',
-    '\\\\theta': 'θ',
-    '\\\\alpha': 'α',
-    '\\\\beta': 'β',
-    '\\\\gamma': 'γ',
-    '\\\\delta': 'δ',
-    '\\\\epsilon': 'ε',
-    '\\\\lambda': 'λ',
-    '\\\\mu': 'μ',
-    '\\\\rho': 'ρ',
-    '\\\\sigma': 'σ',
-    '\\\\tau': 'τ',
-    '\\\\omega': 'ω',
-    '\\\\Delta': 'Δ',
-    '\\\\Omega': 'Ω',
-    '\\\\infty': '∞',
-    '\\\\pm': '±',
-    '\\\\div': '÷',
-    '\\\\times': '×',
-    '\\\\approx': '≈',
-    '\\\\neq': '≠',
-    '\\\\leq': '≤',
-    '\\\\geq': '≥',
-    '\\\\sqrt': '√',
-    '\\\\to': '→',
-    '\\\\rightarrow': '→',
-    '\\\\Leftarrow': '⇐',
-    '\\\\Rightarrow': '⇒',
-    '\\\\leftrightarrow': '↔'
-  };
-
-  // Replace standard LaTeX math commands
-  Object.entries(latexMap).forEach(([pattern, unicode]) => {
-    const regex = new RegExp(pattern, 'g');
-    result = result.replace(regex, unicode);
-  });
-
-  // Superscripts replacement: ^2 or ^{2}
-  result = result.replace(/\^\{?([0-9+\-()nixyab])\}?/g, (match, p1) => {
-    return superscriptMap[p1] || match;
-  });
-
-  // Subscripts replacement: _2 or _{2}
-  result = result.replace(/_\{?([0-9+\-()xy])\}?/g, (match, p1) => {
-    return subscriptMap[p1] || match;
-  });
-
-  // Strip LaTeX math wrapper dollars $...$ but preserve contents
-  result = result.replace(/\$([^$]+)\$/g, '$1');
-
-  return result;
-};
-
-const transformSymbols = (html) => {
-  if (!html) return html;
-  if (typeof DOMParser === 'undefined') return html;
-
-  // SKIP transformation if there are 3+ consecutive underscores (fill-in-the-blank pattern)
-  if (/_{3,}/.test(html)) {
-    return html;
-  }
-
-  try {
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(html, 'text/html');
-
-    const walk = (node) => {
-      const TEXT_NODE = 3;
-      if (node.nodeType === TEXT_NODE) {
-        node.nodeValue = transformTextContent(node.nodeValue);
-      } else {
-        for (let child = node.firstChild; child; child = child.nextSibling) {
-          walk(child);
-        }
-      }
-    };
-
-    walk(doc.body);
-    return doc.body.innerHTML;
-  } catch (e) {
-    console.warn("Symbol parser failed, falling back to raw html", e);
-    return html;
-  }
-};
 const stripImagesFromHtml = (html) => {
   return sanitizeExamHtml(html);
 };
@@ -259,11 +115,14 @@ export default function QuestionItem({
               <h3 className="text-sm md:text-base font-black text-[#0F2843] dark:text-white uppercase tracking-tight truncate">
                 {isEditMode ? 'Editing Question' : 'Question Configuration'}
               </h3>
-            ) : (
-              <div 
+            ) : q.questionText ? (
+              <MathRenderer
+                text={q.questionText}
+                allowRichHtml
                 className="text-sm md:text-base text-[#0F2843] dark:text-white truncate quill-content dark:[&_*]:!text-white [&_*]:!inline [&>p]:!inline"
-                dangerouslySetInnerHTML={{ __html: q.questionText || '<span class="italic text-gray-400">Blank Question</span>' }}
               />
+            ) : (
+              <span className="text-sm md:text-base italic text-gray-400">Blank Question</span>
             )}
             <p className="text-[9px] text-gray-400 font-bold uppercase tracking-[0.2em] mt-1 flex items-center gap-2">
               {q.isSaved ? (
@@ -426,7 +285,12 @@ export default function QuestionItem({
 
           {/* Question Text (WYSIWYG) */}
           <div className="space-y-3 pt-6 border-t border-gray-100 dark:border-gray-700">
-            <label className="text-[11px] font-black text-gray-400 uppercase tracking-widest px-1">Question Text</label>
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+              <label className="text-[11px] font-black text-gray-400 uppercase tracking-widest">Question Text</label>
+              <span className="text-[10px] font-semibold text-gray-400 dark:text-gray-500">
+                Supports LaTeX: wrap equations in $...$ or $$...$$
+              </span>
+            </div>
             <div 
               className="quill-wrapper bg-gray-50 dark:bg-gray-900 rounded-[32px] border-2 border-transparent focus-within:border-blue-500/30 overflow-hidden shadow-inner [&_.ql-editor]:min-h-[280px] [&_.ql-editor]:text-base [&_.ql-editor]:leading-relaxed [&_.ql-editor]:!text-[#0F2843] dark:[&_.ql-editor]:!text-white"
               onPaste={async (e) => {
@@ -452,19 +316,12 @@ export default function QuestionItem({
                 formats={quillFormats}
                 onChange={(val, delta, source) => {
                   if (source !== 'user') return;
-                  let sanitized = stripImagesFromHtml(val);
-                  if (sanitized && (sanitized.includes('$') || sanitized.includes('\\') || sanitized.includes('&') || sanitized.includes('^') || sanitized.includes('_'))) {
-                    const transformed = transformSymbols(sanitized);
-                    if (transformed !== sanitized) {
-                      updateQuestionField(qIdx, "questionText", transformed);
-                      return;
-                    }
-                  }
-                  updateQuestionField(qIdx, "questionText", sanitized);
+                  updateQuestionField(qIdx, "questionText", stripImagesFromHtml(val));
                 }} 
-                placeholder="Type your question here (click Image icon in toolbar to add diagrams)..." 
+                placeholder="Type your question here (supports LaTeX $...$ and Image icon for diagrams)..." 
               />
             </div>
+            <LiveMathPreview text={q.questionText} allowRichHtml />
           </div>
 
           {/* Options Section (Only for MCQ/TrueFalse) */}
@@ -505,15 +362,7 @@ export default function QuestionItem({
                             type="text"
                             value={optionTextOnly}
                             onChange={(e) => {
-                              const val = e.target.value;
-                              let nextVal = val;
-                              if (val && (val.includes('$') || val.includes('\\') || val.includes('&') || val.includes('^') || val.includes('_'))) {
-                                const transformed = transformTextContent(val);
-                                if (transformed !== val) {
-                                  nextVal = transformed;
-                                }
-                              }
-                              const combined = combineOptionTextAndImage(nextVal, optionImageUrl, opt.label);
+                              const combined = combineOptionTextAndImage(e.target.value, optionImageUrl, opt.label);
                               handleOptionChange(qIdx, optIdx, "option_text", combined);
                             }}
                             placeholder={optionImageUrl ? `Option ${opt.label} text (diagram attached)...` : `Option ${opt.label} text...`}
@@ -585,6 +434,9 @@ export default function QuestionItem({
                         </div>
                       </div>
 
+                      {/* Option Live Math Preview */}
+                      <LiveMathPreview text={optionTextOnly} onlyWhenMath className="ml-0 sm:ml-14" />
+
                       {/* Option Image Attached Preview Card */}
                       {optionImageUrl && (
                         <div className="ml-0 sm:ml-14 flex items-center gap-3 p-2 bg-blue-50/60 dark:bg-blue-950/40 border border-blue-200/60 dark:border-blue-800/60 rounded-xl w-fit animate-in fade-in zoom-in-95">
@@ -646,12 +498,7 @@ export default function QuestionItem({
             };
 
             const handleExplanationTextChange = (val) => {
-              let cleaned = val;
-              if (cleaned && (cleaned.includes('$') || cleaned.includes('\\') || cleaned.includes('&') || cleaned.includes('^') || cleaned.includes('_'))) {
-                const transformed = transformSymbols(cleaned);
-                if (transformed) cleaned = transformed;
-              }
-              const combined = combineExplanationTextAndImage(cleaned, expImageUrl);
+              const combined = combineExplanationTextAndImage(stripImagesFromHtml(val), expImageUrl);
               updateQuestionField(qIdx, "explanation", combined);
             };
 
@@ -753,6 +600,7 @@ export default function QuestionItem({
                       placeholder="Explain why the answer is correct (text is displayed above the diagram)..." 
                     />
                   </div>
+                  <LiveMathPreview text={expText} allowRichHtml label="Explanation Preview" />
                 </div>
               </div>
             );

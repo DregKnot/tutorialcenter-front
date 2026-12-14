@@ -5,7 +5,6 @@ import { useTimer } from "react-timer-hook";
 import { stripHtmlAndDecode } from "../../../../utils/textUtils";
 import MobileMovableCalculator from "./MobileMovableCalculator";
 import MathRenderer from "../../../common/MathRenderer";
-import ExamImageLightbox from "../../../common/ExamImageLightbox";
 
 export default function ExamInterface({
   attemptId,
@@ -27,7 +26,6 @@ export default function ExamInterface({
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [questionLightboxImg, setQuestionLightboxImg] = useState(null);
 
   // Sync currentIndex to localStorage
   useEffect(() => {
@@ -248,12 +246,6 @@ export default function ExamInterface({
       });
     }
   }, [currentIndex]);
-
-  const cleanHtmlContent = (html) => {
-    if (!html) return "";
-    // Replace non-breaking spaces with standard space to allow proper word-wrapping on mobile
-    return html.replace(/&nbsp;/g, " ");
-  };
 
   // Safe helper to extract option fields
   const getOptionsList = (question) => {
@@ -762,24 +754,20 @@ export default function ExamInterface({
                           />
                         </div>
                       )}
-                      <div
+                      <MathRenderer
+                        text={activeGroup.content}
+                        allowRichHtml
                         className="text-[13px] text-[#09314F] dark:text-gray-300 leading-relaxed tracking-tight quill-content break-words whitespace-normal w-full overflow-hidden"
-                        dangerouslySetInnerHTML={{ __html: cleanHtmlContent(activeGroup.content) }}
                       />
                     </div>
                   )}
 
                   {/* Actual Question details */}
                   <div className="space-y-6">
-                    <div
+                    <MathRenderer
+                      text={currentQuestion.question}
+                      allowRichHtml
                       className="text-[15px] font-normal text-[#09314F] dark:text-white leading-relaxed quill-content break-words whitespace-normal w-full overflow-hidden"
-                      dangerouslySetInnerHTML={{ __html: cleanHtmlContent(currentQuestion.question) }}
-                      onClick={(e) => {
-                        if (e.target && e.target.tagName === "IMG") {
-                          e.stopPropagation();
-                          setQuestionLightboxImg({ src: e.target.src, alt: e.target.alt || "Question diagram" });
-                        }
-                      }}
                     />
 
                     {currentQuestion.image && (
@@ -1476,13 +1464,6 @@ export default function ExamInterface({
         </div>
       )}
 
-      {questionLightboxImg && (
-        <ExamImageLightbox
-          src={questionLightboxImg.src}
-          alt={questionLightboxImg.alt}
-          onClose={() => setQuestionLightboxImg(null)}
-        />
-      )}
     </div>
   );
 }

@@ -21,6 +21,7 @@ import {
   TrophyIcon,
   DocumentTextIcon,
   PlayCircleIcon,
+  QuestionMarkCircleIcon,
 } from "@heroicons/react/24/outline";
 import { NavLink, useLocation } from "react-router-dom";
 import { useTheme } from "../../../context/ThemeContext";
@@ -80,6 +81,7 @@ const adminNavSections = [
       { label: "Audit Log", icon: ChartBarIcon, destination: "/staffs/audit-logs" },
       { label: "Feedback", icon: ChartBarIcon, destination: "/staffs/feedback" },
       { label: "Survey Analytics", icon: ChartBarIcon, destination: "/staffs/admin/survey-analytics" },
+      { label: "Help", icon: QuestionMarkCircleIcon, badge: "Soon" },
       { label: "Settings", icon: Cog6ToothIcon },
     ],
   },
@@ -135,6 +137,7 @@ const cooNavSections = [
       { label: "Audit Log", icon: ChartBarIcon, destination: "/staffs/audit-logs" },
       { label: "Feedback", icon: ChartBarIcon, destination: "/staffs/feedback" },
       { label: "Survey Analytics", icon: ChartBarIcon, destination: "/staffs/admin/survey-analytics" },
+      { label: "Help", icon: QuestionMarkCircleIcon, badge: "Soon" },
       { label: "Settings", icon: Cog6ToothIcon },
     ],
   },
@@ -189,6 +192,7 @@ const csaNavSections = [
       { label: "Blogs", icon: DocumentTextIcon, destination: "/staffs/manage-blogs" },
       { label: "Audit Log", icon: ChartBarIcon, destination: "/staffs/audit-logs" },
       { label: "Feedback", icon: ChartBarIcon, destination: "/staffs/feedback" },
+      { label: "Help", icon: QuestionMarkCircleIcon, badge: "Soon" },
       { label: "Settings", icon: Cog6ToothIcon },
     ],
   },
@@ -266,6 +270,7 @@ const moderatorNavSections = [
     items: [
       { label: "Exams", icon: ClipboardDocumentCheckIcon, destination: "/staffs/manage-exams" },
       { label: "Payments", icon: CreditCardIcon, destination: "/staffs/payments" },
+      { label: "Help", icon: QuestionMarkCircleIcon, badge: "Soon" },
     ],
   },
 ];

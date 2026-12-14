@@ -93,11 +93,6 @@ export default function ExamReview({ attemptId, onBack, hideHeader = false }) {
     return stripHtmlAndDecode(htmlStr);
   };
 
-  const cleanHtmlContent = (html) => {
-    if (!html) return "";
-    return html.replace(/&nbsp;/g, " ");
-  };
-
   return (
     <div ref={reviewContainerRef} className="w-full animate-in fade-in duration-500 p-0 md:p-2">
       {/* Top Header Row */}
@@ -294,24 +289,20 @@ export default function ExamReview({ attemptId, onBack, hideHeader = false }) {
                           />
                         </div>
                       )}
-                      <div 
+                      <MathRenderer
+                        text={q.group.content}
+                        allowRichHtml
                         className="text-[13px] text-[#09314F] dark:text-gray-300 leading-relaxed tracking-tight quill-content break-words whitespace-normal w-full overflow-hidden"
-                        dangerouslySetInnerHTML={{ __html: cleanHtmlContent(q.group.content) }}
                       />
                     </div>
                   )}
 
                   {/* Question Content */}
                   <div className="space-y-6">
-                    <div 
+                    <MathRenderer
+                      text={q.question}
+                      allowRichHtml
                       className="text-[14px] text-[#09314F] dark:text-gray-200 leading-relaxed quill-content break-words whitespace-normal w-full overflow-hidden"
-                      dangerouslySetInnerHTML={{ __html: cleanHtmlContent(q.question) }}
-                      onClick={(e) => {
-                        if (e.target && e.target.tagName === "IMG") {
-                          e.stopPropagation();
-                          setReviewLightboxImg({ src: e.target.src, alt: e.target.alt || "Question diagram" });
-                        }
-                      }}
                     />
                   </div>
 
@@ -390,9 +381,10 @@ export default function ExamReview({ attemptId, onBack, hideHeader = false }) {
 
                         {/* Top: Explanation Text */}
                         {expText && (
-                          <div 
+                          <MathRenderer
+                            text={expText}
+                            allowRichHtml
                             className="text-xs text-[#09314F] dark:text-gray-300 leading-relaxed quill-content break-words whitespace-normal w-full"
-                            dangerouslySetInnerHTML={{ __html: cleanHtmlContent(expText) }}
                           />
                         )}
 

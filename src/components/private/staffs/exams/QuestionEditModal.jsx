@@ -14,6 +14,7 @@ import {
 import ReactQuill from "react-quill-new";
 import "react-quill-new/dist/quill.snow.css";
 import SymbolPicker from "../../../common/SymbolPicker";
+import { LiveMathPreview } from "../../../common/MathRenderer";
 import { Icon } from "@iconify/react";
 import {
   uploadExamImage,
@@ -834,7 +835,12 @@ export default function QuestionEditModal({ isOpen, onClose, question, onSuccess
           </div>
 
           <div className="space-y-3">
-            <label className="text-[11px] font-black text-black dark:text-white uppercase tracking-widest px-1">Question Text</label>
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+              <label className="text-[11px] font-black text-black dark:text-white uppercase tracking-widest">Question Text</label>
+              <span className="text-[10px] font-semibold text-gray-400 dark:text-gray-500">
+                Supports LaTeX: wrap equations in $...$ or $$...$$
+              </span>
+            </div>
             <div 
               className="quill-wrapper bg-gray-50 dark:bg-gray-800 rounded-3xl border-2 border-transparent focus-within:border-[#BB9E7F]/30 overflow-hidden shadow-inner text-black dark:text-white"
               onPaste={async (e) => {
@@ -861,6 +867,7 @@ export default function QuestionEditModal({ isOpen, onClose, question, onSuccess
                 className="[&_.ql-editor]:min-h-[300px] [&_.ql-editor]:text-base [&_.ql-editor]:leading-relaxed [&_.ql-editor]:!text-black dark:[&_.ql-editor]:!text-white" 
               />
             </div>
+            <LiveMathPreview text={questionText} allowRichHtml />
           </div>
 
           {/* Question Attachments / Images Section */}
@@ -1075,6 +1082,9 @@ export default function QuestionEditModal({ isOpen, onClose, question, onSuccess
                       </div>
                     </div>
 
+                    {/* Option Live Math Preview */}
+                    <LiveMathPreview text={optionTextOnly} onlyWhenMath className="ml-14" />
+
                     {/* Option Image Attached Preview Card */}
                     {optionImageUrl && (
                       <div className="ml-14 flex items-center gap-3 p-2 bg-[#BB9E7F]/10 border border-[#BB9E7F]/30 rounded-xl w-fit animate-in fade-in zoom-in-95">
@@ -1193,6 +1203,7 @@ export default function QuestionEditModal({ isOpen, onClose, question, onSuccess
                   className="[&_.ql-editor]:min-h-[140px] [&_.ql-editor]:text-base [&_.ql-editor]:leading-relaxed [&_.ql-editor]:!text-black dark:[&_.ql-editor]:!text-white" 
                 />
               </div>
+              <LiveMathPreview text={explanationText} allowRichHtml label="Explanation Preview" />
             </div>
           </div>
         </form>

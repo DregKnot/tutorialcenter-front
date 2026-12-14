@@ -31,9 +31,12 @@ export default function StudentAssessmentTaker() {
   // Live Timer State (in seconds)
   const [timeLeft, setTimeLeft] = useState(null);
   const timerRef = useRef(null);
+  const submissionLocked = useRef(false);
+  const submissionSaved = useRef(false);
 
   // Submission States
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState(null);
   const [submitConfirmOpen, setSubmitConfirmOpen] = useState(false);
   const [resultModalOpen, setResultModalOpen] = useState(false);
   const [submissionResult, setSubmissionResult] = useState(null);
@@ -67,6 +70,7 @@ export default function StudentAssessmentTaker() {
 
       // If already graded or submitted, redirect to result
       if (hasSubmission) {
+        submissionSaved.current = true;
         setSubmissionResult(data);
         setResultModalOpen(true);
         return;
@@ -105,52 +109,77 @@ export default function StudentAssessmentTaker() {
   // Handle live timer countdown
   const submitAnswersRef = useRef(null);
 
-  const handleSubmit = useCallback(async (isAutoSubmit = false) => {
-    if (submitting || !assessmentData) return;
-    setSubmitting(true);
+  const handleSubmit = useCallback(async (options = {}) => {
+    const isAutoSubmit = Boolean(options?.autoSubmit);
+    if (submissionLocked.current || submissionSaved.current || !assessmentData) return;
+
+    const payload = { answers: {} };
+    Object.entries(answers).forEach(([questionId, given]) => {
+      if (given.question_option_id) {
+        payload.answers[questionId] = { question_option_id: Number(given.question_option_id) };
+      } else if (given.answer?.trim()) {
+        payload.answers[questionId] = { answer: given.answer.trim() };
+      }
+    });
+
     setSubmitConfirmOpen(false);
+    setSubmitError(null);
+    if (!isAutoSubmit && Object.keys(payload.answers).length === 0) {
+      setSubmitError("Enter at least one answer before submitting.");
+      return;
+    }
+
+    submissionLocked.current = true;
+    setSubmitting(true);
+    const detailUrl = `${API_BASE_URL}/api/students/assessments/${id}`;
+    const config = { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } };
+
+    const showResult = (data) => {
+      submissionSaved.current = true;
+      setTimeLeft(null);
+      setSubmissionResult(data);
+      setResultModalOpen(true);
+    };
 
     try {
-      const payload = {
-        answers: {}
-      };
-
-      Object.entries(answers).forEach(([qId, ansData]) => {
-        if (ansData.question_option_id) {
-          payload.answers[qId] = { question_option_id: parseInt(ansData.question_option_id) };
-        } else if (ansData.answer && ansData.answer.trim()) {
-          payload.answers[qId] = { answer: ansData.answer.trim() };
-        }
-      });
-
-      const res = await axios.post(
-        `${API_BASE_URL}/api/students/assessments/${id}/submit`,
-        payload,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            Accept: "application/json"
+      const response = await axios.post(`${detailUrl}/submit`, payload, config);
+      const submission = response.data?.submission;
+      // A successful save is authoritative. A later review fetch is optional.
+      if (["submitted", "graded"].includes(submission?.status)) {
+        showResult({ ...assessmentData, submission, answers: submission.answers ?? [] });
+        void axios.get(detailUrl, config).then(({ data }) => {
+          if (["submitted", "graded"].includes(data?.submission?.status)) {
+            setSubmissionResult(data);
           }
-        }
-      );
-
-      // Re-fetch detail to show result modal
-      const refreshed = await axios.get(`${API_BASE_URL}/api/students/assessments/${id}`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          Accept: "application/json"
-        }
-      });
-
-      setSubmissionResult(refreshed.data || { submission: res.data?.submission, assessment: assessmentData.assessment, questions: assessmentData.questions, answers: [] });
-      setResultModalOpen(true);
+        }).catch(() => {});
+      } else {
+        throw new Error("Submission status was not confirmed.");
+      }
     } catch (err) {
-      console.error("Submission error:", err);
-      alert(err.response?.data?.message || "Failed to submit assessment answers. Please check your connection.");
+      // If the response was lost, or a retry was rejected as a duplicate,
+      // check the stored status instead of prompting for another submission.
+      try {
+        const { data } = await axios.get(detailUrl, config);
+        if (["submitted", "graded"].includes(data?.submission?.status)) {
+          showResult(data);
+          return;
+        }
+      } catch {
+        // Leave the student's typed answers in place when status is unknown.
+      }
+      const data = err.response?.data;
+      const validationMessage = Object.values(data?.errors ?? {}).flat().find((message) => typeof message === "string");
+      const status = err.response?.status;
+      setSubmitError(
+        (status === 422 ? validationMessage : null) ||
+        (status === 401 ? "Your session has expired. Copy your answers before signing in again." : null) ||
+        "We couldn't confirm your submission. Your answers are still here. Try again without refreshing."
+      );
     } finally {
+      submissionLocked.current = false;
       setSubmitting(false);
     }
-  }, [submitting, assessmentData, answers, id, API_BASE_URL, token]);
+  }, [assessmentData, answers, id, API_BASE_URL, token]);
 
   submitAnswersRef.current = handleSubmit;
 
@@ -160,7 +189,7 @@ export default function StudentAssessmentTaker() {
     if (timeLeft <= 0) {
       // Auto-submit on time expiry
       if (submitAnswersRef.current) {
-        submitAnswersRef.current(true);
+        submitAnswersRef.current({ autoSubmit: true });
       }
       return;
     }
@@ -244,6 +273,12 @@ export default function StudentAssessmentTaker() {
     <DashboardLayout hideRightPanel={true} hideHeader={true}>
       <div className="p-3 sm:p-6 max-w-5xl mx-auto w-full min-h-screen space-y-6 pb-24">
         
+        {submitError && (
+          <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+            {submitError}
+          </p>
+        )}
+
         {/* TOP STATUS BAR & TIMER */}
         <div className="bg-white dark:bg-[#09314F] rounded-[28px] p-5 sm:p-6 border border-gray-100 dark:border-white/10 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
@@ -280,6 +315,7 @@ export default function StudentAssessmentTaker() {
             <button
               type="button"
               onClick={() => setSubmitConfirmOpen(true)}
+              disabled={submitting || submissionSaved.current}
               className="px-5 py-2.5 rounded-2xl bg-[#0F2843] text-white dark:bg-[#C5A97A] dark:text-[#0F2843] text-xs font-black shadow-lg hover:opacity-95 transition flex items-center gap-2"
             >
               <PaperAirplaneIcon className="w-4 h-4" />
@@ -380,13 +416,15 @@ export default function StudentAssessmentTaker() {
           )}
 
           {/* ESSAY WRITTEN ANSWER TEXTAREA */}
-          {currentQuestion.type === "essay" && (
+          {["essay", "theory"].includes(currentQuestion.type) && (
             <div className="space-y-2 pt-2">
-              <label className="block text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
+              <label htmlFor="assessment-written-answer" className="block text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
                 Type your response below:
               </label>
               <textarea
+                id="assessment-written-answer"
                 rows={6}
+                disabled={submitting || submissionSaved.current}
                 placeholder="Write your explanation or detailed response here..."
                 value={answers[String(currentQuestion.id)]?.answer || ""}
                 onChange={(e) => handleEssayChange(currentQuestion.id, e.target.value)}
@@ -423,6 +461,7 @@ export default function StudentAssessmentTaker() {
               <button
                 type="button"
                 onClick={() => setSubmitConfirmOpen(true)}
+                disabled={submitting || submissionSaved.current}
                 className="px-6 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-md transition flex items-center gap-2"
               >
                 <CheckCircleIcon className="w-4 h-4" />
@@ -464,7 +503,7 @@ export default function StudentAssessmentTaker() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleSubmit(false)}
+                  onClick={() => handleSubmit()}
                   disabled={submitting}
                   className="px-6 py-2.5 rounded-2xl bg-[#0F2843] text-white dark:bg-[#C5A97A] dark:text-[#0F2843] text-xs font-black shadow-lg transition flex items-center gap-2"
                 >

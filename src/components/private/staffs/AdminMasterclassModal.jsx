@@ -14,6 +14,7 @@ import {
   XMarkIcon,
 } from "@heroicons/react/24/outline";
 import { Icon } from "@iconify/react";
+import { didMasterClassScheduleChange, isPrivateMasterClass, makeMasterClassStaffPayload, setupMasterClassDraft, makeCreationRequestId } from "../../../utils/adminMasterClassRegistry.js";
 
 const O_LEVELS_COURSE = {
   id: "o-levels",
@@ -48,6 +49,9 @@ export default function CreateMasterClassModal({ onClose, onSuccess, editClass =
   ============================= */
 
   const [loading, setLoading] = useState(false);
+  const submitting = useRef(false);
+  const lastCreate = useRef(null);
+  const scheduleDraft = setupMasterClassDraft(editClass);
 
   const [courses, setCourses] = useState([O_LEVELS_COURSE]);
   const [subjects, setSubjects] = useState([]);
@@ -267,11 +271,12 @@ export default function CreateMasterClassModal({ onClose, onSuccess, editClass =
   // Pre-fill existing data when editing a Master Class
   useEffect(() => {
     if (editClass) {
-      const startD = editClass.start_date 
-        ? editClass.start_date.substring(0, 10) 
+      const draft = setupMasterClassDraft(editClass);
+      const startD = draft.start_date
+        ? draft.start_date.substring(0, 10)
         : (editClass.schedules?.[0]?.start_date ? editClass.schedules[0].start_date.substring(0, 10) : "");
-      const endD = editClass.end_date 
-        ? editClass.end_date.substring(0, 10) 
+      const endD = draft.end_date
+        ? draft.end_date.substring(0, 10)
         : (editClass.schedules?.[0]?.end_date ? editClass.schedules[0].end_date.substring(0, 10) : "");
       
       const subjectObj = editClass.subject;
@@ -283,18 +288,7 @@ export default function CreateMasterClassModal({ onClose, onSuccess, editClass =
         courseObj = O_LEVELS_COURSE;
       } else {
         courseObj = subjectObj?.courses?.[0] || editClass.course || null;
-        if (!courseObj && courses.length > 0) {
-          if (editClass.course_id) {
-            courseObj = courses.find(c => c.id === editClass.course_id);
-          }
-          if (!courseObj && editClass.title && editClass.title.includes(" - ")) {
-            const prefix = editClass.title.split(" - ")[0].trim().toLowerCase();
-            courseObj = courses.find(c => 
-              (c.title || "").toLowerCase() === prefix || 
-              (c.name || "").toLowerCase() === prefix
-            );
-          }
-        }
+
       }
 
       const resolvedCourseId = courseObj?.id || editClass.course_id || "";
@@ -352,7 +346,7 @@ export default function CreateMasterClassModal({ onClose, onSuccess, editClass =
         tutor_ids: tutorNumericIds,
         assistant_ids: assistantNumericIds,
         link: editClass.class_link || editClass.zoom_join_url || "",
-        status: editClass.status === "rescheduled" ? "proposed" : (editClass.status || "active"),
+        status: editClass.status === "canceled" ? "cancelled" : (editClass.status || "active"),
         description: editClass.description || "",
       });
 
@@ -360,13 +354,11 @@ export default function CreateMasterClassModal({ onClose, onSuccess, editClass =
         fetchSubjects(resolvedCourseId);
       }
 
-      if (editClass.schedules && editClass.schedules.length > 0) {
-        setDaySchedules(editClass.schedules.map(s => ({
-          day: s.day_of_week,
-          start_time: s.start_time ? s.start_time.substring(0, 5) : "17:00",
-          end_time: s.end_time ? s.end_time.substring(0, 5) : "19:00"
-        })));
-      }
+      setDaySchedules((draft.schedules || []).map((schedule) => ({
+        day: schedule.day_of_week,
+        start_time: schedule.start_time?.slice(0, 5) || "",
+        end_time: schedule.end_time?.slice(0, 5) || "",
+      })));
 
       const isPriv = Boolean(
         editClass.is_private === true ||
@@ -400,7 +392,7 @@ export default function CreateMasterClassModal({ onClose, onSuccess, editClass =
         }
       }
     }
-  }, [editClass, courses, fetchSubjects]);
+  }, [editClass, fetchSubjects]);
 
   /* =============================
      INPUT HANDLERS
@@ -457,10 +449,10 @@ export default function CreateMasterClassModal({ onClose, onSuccess, editClass =
         field === "tutor_ids" ? setSelectedTutors : setSelectedAssistants;
 
       // Avoid duplicates
-      if (!formData[idsKey].includes(staff.id)) {
+      if (!formData[idsKey].some((id) => Number(id) === Number(staff.id))) {
         setFormData((prev) => ({
           ...prev,
-          [idsKey]: [...prev[idsKey], staff.id],
+          [idsKey]: [...prev[idsKey], Number(staff.id)],
         }));
         setSelected([...selectedKey, staff]);
       }
@@ -478,10 +470,10 @@ export default function CreateMasterClassModal({ onClose, onSuccess, editClass =
 
     setFormData((prev) => ({
       ...prev,
-      [idsKey]: prev[idsKey].filter((staffId) => staffId !== id),
+      [idsKey]: prev[idsKey].filter((staffId) => Number(staffId) !== Number(id)),
     }));
 
-    setSelected((prev) => prev.filter((staff) => staff.id !== id));
+    setSelected((prev) => prev.filter((staff) => Number(staff.id) !== Number(id)));
   };
 
 
@@ -550,37 +542,26 @@ export default function CreateMasterClassModal({ onClose, onSuccess, editClass =
   const validateForm = () => {
     const newErrors = {};
 
-    console.log("=== VALIDATION DEBUG ===");
-    console.log("formData.course_id:", formData.course_id, "selectedCourse:", selectedCourse);
-    console.log("formData.subject_id:", formData.subject_id, "selectedSubject:", selectedSubject);
-    console.log("formData.title:", formData.title);
-    console.log("formData.start_date:", formData.start_date);
-    console.log("formData.end_date:", formData.end_date);
-    console.log("formData.link:", formData.link);
-    console.log("formData.tutor_ids:", formData.tutor_ids, "selectedTutors:", selectedTutors);
-    console.log("daySchedules:", daySchedules);
-    console.log("=====================");
-
     if (!formData.course_id && !editClass) newErrors.course_id = "Course is required";
 
     if (!formData.subject_id && !editClass?.subject_id && !editClass?.subject?.id) newErrors.subject_id = "Subject is required";
 
     if (!formData.title?.trim() && !editClass?.title) newErrors.title = "Title is required";
 
-    if (!formData.start_date) newErrors.start_date = "Start date required";
-
-    if (!formData.end_date) newErrors.end_date = "End date required";
+    const scheduleChanged = didMasterClassScheduleChange(scheduleDraft, formData, daySchedules);
+    if (scheduleChanged && !formData.start_date) newErrors.start_date = "Start date required";
+    if (scheduleChanged && !formData.end_date) newErrors.end_date = "End date required";
+    if (scheduleChanged && formData.end_date && formData.start_date && formData.end_date < formData.start_date) {
+      newErrors.end_date = "End date cannot be before the start date";
+    }
 
     if (formData.link && !/^https?:\/\/.+/.test(formData.link)) {
       newErrors.link = "Please enter a valid URL (e.g., https://...)";
     }
 
-    const hasTutors = (formData.tutor_ids && formData.tutor_ids.length > 0) || 
-                      (selectedTutors && selectedTutors.length > 0) || 
-                      (editClass?.staffs && editClass.staffs.length > 0);
-
-    if (!hasTutors)
-      newErrors.tutor_ids = "At least one tutor is required";
+    if (!editClass && !formData.tutor_ids.length) {
+      newErrors.tutor_ids = "At least one tutor is required to create a class";
+    }
 
     if (isPrivate) {
       if (!selectedStudent) newErrors.student_id = "Please select a student for this private class";
@@ -590,9 +571,8 @@ export default function CreateMasterClassModal({ onClose, onSuccess, editClass =
         }
       }
     }
-    if (daySchedules.length === 0) newErrors.days = "Select schedule days";
+    if (scheduleChanged && daySchedules.length === 0) newErrors.days = "Select schedule days";
 
-    console.log("Validation check - newErrors:", newErrors);
     setErrors(newErrors);
 
     return newErrors;
@@ -601,19 +581,15 @@ export default function CreateMasterClassModal({ onClose, onSuccess, editClass =
   /* =============================
      SUBMIT
   ============================= */
+  const clearCreateAttempt = () => {
+    try { if (lastCreate.current?.storageKey) sessionStorage.removeItem(lastCreate.current.storageKey); } catch { /* No storage. */ }
+    lastCreate.current = null;
+  };
   const handleSubmit = async (e) => {
     e.preventDefault();
-    console.log("Submit clicked, formData:", formData);
-    console.log("daySchedules:", daySchedules);
-
+    if (submitting.current) return;
     const validationErrors = validateForm();
     if (Object.keys(validationErrors).length > 0) {
-      console.log("Validation failed, errors:", validationErrors);
-      const errorMessages = Object.entries(validationErrors)
-        .map(([field, message]) => `${field}: ${message}`)
-        .join("\n");
-      console.error("Form validation errors:\n", errorMessages);
-      
       const scrollContainer = document.querySelector(".flex-1.overflow-y-auto");
       if (scrollContainer) {
         scrollContainer.scrollTop = 0;
@@ -621,7 +597,7 @@ export default function CreateMasterClassModal({ onClose, onSuccess, editClass =
       return;
     }
 
-    console.log("Validation passed, proceeding with submission");
+    submitting.current = true;
     setLoading(true);
     setApiError(null);
 
@@ -630,44 +606,8 @@ export default function CreateMasterClassModal({ onClose, onSuccess, editClass =
        BUILD STAFF ARRAY
     ============================= */
 
-      let validTutors = (formData.tutor_ids || []).map(Number).filter(id => id && !isNaN(id));
-      let validAssistants = (formData.assistant_ids || []).map(Number).filter(id => id && !isNaN(id));
-
-      // If editing and tutors weren't modified, keep existing tutors from selectedTutors or editClass
-      if (validTutors.length === 0 && selectedTutors.length > 0) {
-        validTutors = selectedTutors.map(extractStaffNumericId).filter(Boolean);
-      } else if (validTutors.length === 0 && editClass?.staffs) {
-        validTutors = (editClass.staffs || [])
-          .filter(s => (s.pivot?.role || s.role || "").toLowerCase() !== "assistant" && (s.pivot?.role || s.role || "").toLowerCase() !== "advisor")
-          .map(extractStaffNumericId)
-          .filter(Boolean);
-      }
-
-      if (validAssistants.length === 0 && selectedAssistants.length > 0) {
-        validAssistants = selectedAssistants.map(extractStaffNumericId).filter(Boolean);
-      } else if (validAssistants.length === 0 && editClass?.staffs) {
-        validAssistants = (editClass.staffs || [])
-          .filter(s => (s.pivot?.role || s.role || "").toLowerCase() === "assistant" || (s.pivot?.role || s.role || "").toLowerCase() === "advisor")
-          .map(extractStaffNumericId)
-          .filter(Boolean);
-      }
-
-      const staffs = [
-        ...validTutors.map((id) => ({
-          staff_id: Number(id),
-          role: "lead",
-        })),
-        ...validAssistants.map((id) => ({
-          staff_id: Number(id),
-          role: "assistant",
-        })),
-      ];
-
-      if (!editClass && staffs.length === 0) {
-        setApiError("Please assign at least one staff member.");
-        setLoading(false);
-        return;
-      }
+      const staffs = makeMasterClassStaffPayload(formData.tutor_ids, formData.assistant_ids);
+      const scheduleChanged = didMasterClassScheduleChange(scheduleDraft, formData, daySchedules);
 
       /* =============================
        BUILD SCHEDULE ARRAY
@@ -679,9 +619,10 @@ export default function CreateMasterClassModal({ onClose, onSuccess, editClass =
           day_of_week: s.day.toLowerCase().trim(),
           start_time: s.start_time.length > 5 ? s.start_time.substring(0, 5) : s.start_time,
           duration_minutes: Number(calculateDuration(s.start_time, s.end_time)),
+          end_time: s.end_time.slice(0, 5),
         }));
 
-      if (schedules.length === 0) {
+      if (scheduleChanged && schedules.length === 0) {
         setApiError("Please add at least one schedule.");
         setLoading(false);
         return;
@@ -708,6 +649,7 @@ export default function CreateMasterClassModal({ onClose, onSuccess, editClass =
         start_date: formData.start_date ? formData.start_date.substring(0, 10) : null,
         end_date: formData.end_date ? formData.end_date.substring(0, 10) : null,
         schedules,
+        staffs,
       };
 
       if (isPrivate) {
@@ -721,8 +663,30 @@ export default function CreateMasterClassModal({ onClose, onSuccess, editClass =
         payload.private_student_id = null;
       }
 
-      if (staffs.length > 0) {
-        payload.staffs = staffs;
+      if (editClass) {
+        if (!scheduleChanged) {
+          delete payload.start_date;
+          delete payload.end_date;
+          delete payload.schedules;
+        } else if (!isPrivateMasterClass(editClass)) {
+          payload.replace_schedule_ids = scheduleDraft.schedules.map(({ id }) => id);
+          payload.expected_schedule_period = { start_date: scheduleDraft.start_date || null, end_date: scheduleDraft.end_date || null };
+        }
+        if (payload.status === (editClass.status === "canceled" ? "cancelled" : editClass.status)) {
+          delete payload.status;
+        }
+        if ((payload.class_link || "") === (editClass.class_link || editClass.zoom_join_url || "")) {
+          delete payload.class_link;
+        }
+        const savedEnrollment = editClass.private_enrollment || editClass.privateEnrollment;
+        const savedStudentId = editClass.private_student_id ?? editClass.private_student?.id;
+        if (savedEnrollment && isPrivate && Number(savedStudentId) === Number(payload.private_student_id)
+          && Number(savedEnrollment.amount_paid) === payload.amount_paid
+          && savedEnrollment.payment_method === payload.payment_method) {
+          delete payload.amount_paid;
+          delete payload.payment_method;
+          delete payload.notes;
+        }
       }
 
       /* =============================
@@ -742,6 +706,25 @@ export default function CreateMasterClassModal({ onClose, onSuccess, editClass =
           }
         );
       } else {
+        if (!isPrivate) {
+          const body = JSON.stringify(payload);
+          if (lastCreate.current && lastCreate.current.body !== body) {
+            setApiError("The prior submission wasn’t confirmed. Retry it unchanged or check the class list before starting a new submission.");
+            return;
+          }
+          // Only persist a one-way fingerprint and random submission ID, never form data.
+          let storageKey;
+          try {
+            const digest = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(body));
+            storageKey = "tc-master-class:" + [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+          } catch { /* In non-secure test contexts the within-form ref is still available. */ }
+          let saved;
+          try { if (storageKey) saved = sessionStorage.getItem(storageKey); } catch { /* Storage may be disabled. */ }
+          const id = lastCreate.current?.id || saved || makeCreationRequestId();
+          lastCreate.current = { body, id, storageKey };
+          try { if (storageKey) sessionStorage.setItem(storageKey, id); } catch { /* Keep in the form ref. */ }
+          payload.creation_request_id = id;
+        }
         res = await axios.post(
           `${API_BASE_URL}/api/admin/classes/create`,
           payload,
@@ -755,11 +738,11 @@ export default function CreateMasterClassModal({ onClose, onSuccess, editClass =
       }
 
       if (res.status === 201 || res.status === 200) {
-        console.log("Masterclass saved successfully:", res.data);
+        clearCreateAttempt();
         onSuccess(res.data);
       }
     } catch (error) {
-      console.log("FULL ERROR RESPONSE:", error.response);
+      if (error.response?.status === 422) clearCreateAttempt();
 
       if (error.response?.data?.errors) {
         console.log("VALIDATION ERRORS:", error.response.data.errors);
@@ -776,9 +759,10 @@ export default function CreateMasterClassModal({ onClose, onSuccess, editClass =
         setErrors(formatted);
         setApiError(errorList.join(" | ") || error.response.data.message || "Validation failed");
       } else {
-        setApiError(error.response?.data?.message || "Server error");
+        setApiError(error.response?.data?.message || (!editClass && !isPrivate ? "Submission not confirmed. Retry this form unchanged or check the class list." : "Server error"));
       }
     } finally {
+      submitting.current = false;
       setLoading(false);
     }
   };
@@ -868,6 +852,8 @@ export default function CreateMasterClassModal({ onClose, onSuccess, editClass =
         onSubmit={handleSubmit}
         className="space-y-6"
       >
+
+
         {/* CLASS CONDITION TOGGLE (Active | Proposed | Cancelled) */}
         <div className={`p-4 rounded-2xl border transition-all ${
           isProposed
@@ -1497,7 +1483,7 @@ export default function CreateMasterClassModal({ onClose, onSuccess, editClass =
                 className="flex items-center gap-2 px-4 py-2 text-sm rounded-full bg-[#0a1d3a] text-white"
               >
                 {s.name || `${s.firstname} ${s.surname}`}
-                <button type="button" onClick={() => removeStaff(s.id, "tutor_ids")}>
+                <button type="button" aria-label={"Remove tutor " + s.name} onClick={() => removeStaff(s.id, "tutor_ids")}>
                   <XMarkIcon className="w-4 h-4" />
                 </button>
               </div>
@@ -1530,7 +1516,7 @@ export default function CreateMasterClassModal({ onClose, onSuccess, editClass =
                 className="flex items-center gap-2 px-4 py-2 text-sm rounded-full bg-gray-200 dark:bg-gray-700 text-black dark:text-white"
               >
                 {s.name || `${s.firstname} ${s.surname}`}
-                <button type="button" onClick={() => removeStaff(s.id, "assistant_ids")}>
+                <button type="button" aria-label={"Remove assistant " + s.name} onClick={() => removeStaff(s.id, "assistant_ids")}>
                   <XMarkIcon className="w-4 h-4" />
                 </button>
               </div>
@@ -1571,6 +1557,7 @@ export default function CreateMasterClassModal({ onClose, onSuccess, editClass =
             >
               <option value="active" className="text-black dark:bg-[#0a1d3a] dark:text-white">Active (Finalized Schedule)</option>
               <option value="proposed" className="text-black dark:bg-[#0a1d3a] dark:text-white">Proposed (Liable to Change / Tentative)</option>
+              {editClass && <option value="rescheduled">Rescheduled</option>}
               <option value="cancelled" className="text-black dark:bg-[#0a1d3a] dark:text-white">Cancelled (Suspended / Closed)</option>
               <option value="inactive" className="text-black dark:bg-[#0a1d3a] dark:text-white">Inactive (Archived)</option>
             </select>

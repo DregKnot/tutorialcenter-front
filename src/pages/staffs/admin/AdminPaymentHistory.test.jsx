@@ -1,3 +1,5 @@
+import { isFreeGrant, getFreeGrantLabel, classifyPaymentType } from "./AdminPaymentHistory.jsx";
+
 jest.mock("react-router-dom", () => ({
   useNavigate: () => jest.fn(),
   useLocation: () => ({ pathname: "/" }),
@@ -10,8 +12,6 @@ jest.mock("axios", () => ({
   put: jest.fn(() => Promise.resolve({ data: {} })),
   delete: jest.fn(() => Promise.resolve({ data: {} })),
 }));
-
-import { isFreeGrant, getFreeGrantLabel } from "./AdminPaymentHistory.jsx";
 
 describe("AdminPaymentHistory Financial & Free Grant Rules", () => {
   test("Showunmi Deborah case: amount > 0 with gateway=complimentary is recognized as PAID revenue, NEVER a Free Grant", () => {
@@ -114,5 +114,62 @@ describe("AdminPaymentHistory Financial & Free Grant Rules", () => {
     };
 
     expect(isFreeGrant(pendingPayment)).toBe(false);
+  });
+
+  test("classifyPaymentType labels overdue renewal as Renewal - Due even when live enrollment.end_date is extended", () => {
+    const sharedMutatedEnrollment = {
+      id: 2,
+      course_id: 2,
+      end_date: "2027-01-14T13:50:39.000000Z",
+      course: { id: 2, title: "WAEC" },
+    };
+    const priorNov = {
+      id: 61,
+      student: { id: 1 },
+      billing_cycle: "monthly",
+      status: "successful",
+      paid_at: "2026-11-08T13:32:51.000000Z",
+      created_at: "2026-11-08T13:32:51.000000Z",
+      enrollment: sharedMutatedEnrollment,
+    };
+    const decRenewalAfterExpiry = {
+      id: 76,
+      student: { id: 1 },
+      billing_cycle: "monthly",
+      status: "successful",
+      paid_at: "2026-12-14T13:15:00.000000Z",
+      created_at: "2026-12-14T13:45:48.000000Z",
+      enrollment: sharedMutatedEnrollment,
+    };
+
+    expect(
+      classifyPaymentType(decRenewalAfterExpiry, [priorNov, decRenewalAfterExpiry])
+    ).toBe("Renewal - Due");
+  });
+
+  test("classifyPaymentType labels early renewal before cycle end or previous_end_date snapshot as Renewal - Upfront", () => {
+    const priorNov = {
+      id: 61,
+      student: { id: 1 },
+      billing_cycle: "monthly",
+      status: "successful",
+      paid_at: "2026-11-08T13:32:51.000000Z",
+      created_at: "2026-11-08T13:32:51.000000Z",
+      enrollment: { id: 2, course_id: 2, end_date: "2027-01-05T10:00:00Z" },
+    };
+    const upfrontDec = {
+      id: 77,
+      student: { id: 1 },
+      billing_cycle: "monthly",
+      status: "successful",
+      paid_at: "2026-12-05T10:00:00.000000Z",
+      created_at: "2026-12-05T10:00:00.000000Z",
+      meta: { previous_end_date: "2026-12-08T13:32:51.000000Z" },
+      enrollment: { id: 2, course_id: 2, end_date: "2027-01-08T13:32:51Z" },
+    };
+
+    expect(
+      classifyPaymentType(upfrontDec, [priorNov, upfrontDec])
+    ).toBe("Renewal - Upfront");
   });
 });

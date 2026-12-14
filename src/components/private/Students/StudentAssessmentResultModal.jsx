@@ -26,6 +26,7 @@ export default function StudentAssessmentResultModal({
 
   const isGraded = submission.status === "graded";
   const isSubmitted = submission.status === "submitted";
+  const writtenOnlyPending = isSubmitted && questions.length > 0 && questions.every((q) => q.type !== "mcq");
   const score = submission.score || 0;
   const totalMarks = submission.total_marks || assessment.total_marks || 0;
   const percentage = Math.round(submission.percentage || (totalMarks > 0 ? (score / totalMarks) * 100 : 0));
@@ -79,12 +80,15 @@ export default function StudentAssessmentResultModal({
                   <span className="text-red-600 dark:text-red-400">Needs Improvement</span>
                 )
               ) : isSubmitted ? (
-                <span className="text-amber-600 dark:text-amber-400">⏳ Essays Pending Tutor Grading</span>
+                <span className="text-amber-600 dark:text-amber-400">Submitted • Awaiting tutor grading</span>
               ) : (
                 <span className="text-gray-600 dark:text-gray-300">Submitted</span>
               )}
             </div>
 
+            {writtenOnlyPending ? (
+              <p className="text-sm text-gray-700 dark:text-gray-200">Your written answers are saved. Your grade will appear after your tutor reviews them.</p>
+            ) : <>
             <div className="text-4xl sm:text-5xl font-black text-black dark:text-white tracking-tight">
               {score} <span className="text-2xl text-gray-400 font-normal">/ {totalMarks} pts</span>
             </div>
@@ -97,6 +101,7 @@ export default function StudentAssessmentResultModal({
                 </span>
               )}
             </p>
+            </>}
           </div>
 
           {/* QUESTIONS & ANSWERS REVIEW */}
@@ -139,7 +144,9 @@ export default function StudentAssessmentResultModal({
 
                       <div className="text-right flex-shrink-0">
                         <span className="text-xs font-black text-[#0F2843] dark:text-[#C5A97A]">
-                          {ans.marks_awarded !== null && ans.marks_awarded !== undefined ? ans.marks_awarded : (ans.is_correct ? q.marks : 0)} / {q.marks} pts
+                          {isSubmitted && !isMcq && ans.marks_awarded == null
+                            ? "Pending grading"
+                            : `${ans.marks_awarded ?? (ans.is_correct ? q.marks : 0)} / ${q.marks} pts`}
                         </span>
                       </div>
                     </div>
