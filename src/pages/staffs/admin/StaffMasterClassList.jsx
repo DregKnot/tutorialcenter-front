@@ -9,19 +9,19 @@ import {
   PlusIcon, 
   MagnifyingGlassIcon,
   CalendarDaysIcon,
-  ClockIcon,
   UserCircleIcon,
   VideoCameraIcon
 } from "@heroicons/react/24/outline";
 import { Icon } from "@iconify/react";
 import { getLeadTutorName } from "../../../utils/classStaffUtils.js";
+import { classRegistryCounts, filterAdminMasterClasses, masterClassDate, masterClassPeriods, masterClassStatuses, masterClassUpdateLabel } from "../../../utils/adminMasterClassRegistry.js";
 
 // --- HELPERS ---
 const formatDate = (dateStr) => {
   if (!dateStr) return "—";
   const d = new Date(dateStr);
   if (isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+  return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "Africa/Lagos" });
 };
 
 const formatTime = (timeStr) => {
@@ -46,11 +46,48 @@ const calculateEndTime = (timeStr, durationMinutes = 90) => {
 
 const getStaffName = (cls) => getLeadTutorName(cls, "Unassigned");
 
+const periodRange = ({ start, end }) => {
+  if (!start && !end) return "Dates not set";
+  if (!start || !end || start === end) return formatDate(start || end);
+  return start.slice(0, 7) === end.slice(0, 7)
+    ? `${Number(start.slice(8))}–${formatDate(end)}`
+    : `${formatDate(start)} to ${formatDate(end)}`;
+};
+
+const weeklySlot = (row) => {
+  const day = String(row.day_of_week || "");
+  const end = row.end_time ? formatTime(row.end_time) : calculateEndTime(row.start_time, row.duration_minutes);
+  return `${day.charAt(0).toUpperCase()}${day.slice(1)}s · ${formatTime(row.start_time)}–${end} WAT`;
+};
+
+function ScheduleSessions({ rows, range }) {
+  const sessions = rows.flatMap((row) => row.sessions || [])
+    .filter((session) => {
+      const date = masterClassDate(session.session_date);
+      return date && (!range.start || date >= range.start) && (!range.end || date <= range.end);
+    })
+    .sort((a, b) => String(a.session_date).localeCompare(String(b.session_date)) || String(a.starts_at).localeCompare(String(b.starts_at)));
+  return sessions.length ? (
+    <ul className="divide-y divide-slate-200 text-xs text-slate-700 dark:divide-slate-700 dark:text-slate-200">
+      {sessions.map((session) => (
+        <li key={session.id} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-2">
+          <span>{formatDate(masterClassDate(session.session_date))} · {formatTime(session.starts_at)} WAT</span>
+          <span className="capitalize">{session.status || "Status unavailable"}</span>
+        </li>
+      ))}
+    </ul>
+  ) : <p className="py-2 text-xs text-slate-500 dark:text-slate-300">No sessions recorded for this schedule.</p>;
+}
+
 // --- STANDALONE CLASS ROW COMPONENT ---
 function ClassRow({ cls, copiedLink, onCopyLink, onSelectDetail, onEdit, canEdit = true }) {
   const isLinkCopied = copiedLink === cls.id;
-  const startDate = cls.start_date || cls.schedules?.[0]?.start_date;
-  const endDate = cls.end_date || cls.schedules?.[0]?.end_date;
+  const retiredSubject = Boolean(cls.subject?.deleted_at || ["inactive", "archived"].includes(cls.subject?.status));
+  const [showSessions, setShowSessions] = useState(false);
+  const { primary } = masterClassPeriods(cls);
+  const updatedLabel = masterClassUpdateLabel(cls);
+  const rows = primary?.rows || [];
+  const range = primary || { start: masterClassDate(cls.start_date), end: masterClassDate(cls.end_date) };
   
   const statusStr = String(cls.status || "active").toLowerCase().trim();
   const isCancelled = statusStr === "cancelled" || statusStr === "canceled";
@@ -68,27 +105,19 @@ function ClassRow({ cls, copiedLink, onCopyLink, onSelectDetail, onEdit, canEdit
   const privEnrollment = cls.private_enrollment || cls.privateEnrollment || null;
   const isFreeGrant = privEnrollment?.payment_method === "free_grant" || privEnrollment?.amount_paid === 0;
 
-  let link = cls.class_link;
-  if (!link && cls.schedules && cls.schedules.length > 0) {
-     for (let sched of cls.schedules) {
-        if (sched.sessions && sched.sessions.length > 0) {
-           const found = sched.sessions.find(s => s.class_link);
-           if (found) { link = found.class_link; break; }
-        }
-     }
-  }
+  // Only fall back within the displayed period, never to an older period's meeting.
+  const sessionLink = rows.flatMap((row) => row.sessions || []).find((session) => {
+    const date = masterClassDate(session.session_date);
+    return session.class_link && date && (!range.start || date >= range.start) && (!range.end || date <= range.end);
+  })?.class_link;
+  const link = sessionLink || cls.zoom_join_url || cls.class_link;
 
   return (
-    <div 
-      onClick={() => onSelectDetail(cls)}
-      className={`flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-4 sm:p-5 border-b border-gray-100 dark:border-gray-700/40 last:border-0 hover:bg-gray-50/80 dark:hover:bg-gray-700/30 transition-all rounded-2xl group cursor-pointer ${
-        isPrivate 
-          ? "border-l-4 border-l-amber-500 bg-amber-500/[0.02]" 
-          : ""
-      }`}
-    >
+    <article aria-label={`${cls.title || "Master Class"}, class ${cls.id}`}
+      className={`min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800 ${isPrivate ? "border-l-4 border-l-amber-500" : ""}`}>
+      <div className="flex min-w-0 flex-col gap-4 p-4 xl:flex-row xl:items-center sm:p-5">
       {/* Left Side: Avatar + Title + Instructor + Badges */}
-      <div className="flex items-start sm:items-center gap-3.5 min-w-[260px] flex-1">
+      <div className="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
         <div className="relative flex-shrink-0">
           <div className={`w-12 h-12 rounded-2xl flex items-center justify-center font-black text-sm shadow-sm transition-transform group-hover:scale-105 ${
             isCancelled
@@ -116,7 +145,7 @@ function ClassRow({ cls, copiedLink, onCopyLink, onSelectDetail, onEdit, canEdit
 
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap mb-1">
-            <h3 className={`text-base font-bold text-gray-900 dark:text-white truncate ${
+            <h3 className={`text-base font-bold text-gray-900 dark:text-white break-words ${
               isCancelled ? "line-through text-rose-700 dark:text-rose-400" : ""
             }`} title={cls.title}>
               {cls.title}
@@ -149,6 +178,8 @@ function ClassRow({ cls, copiedLink, onCopyLink, onSelectDetail, onEdit, canEdit
               </span>
             )}
 
+            {retiredSubject && <span className="text-[11px] font-bold text-amber-700">Inactive subject</span>}
+
             {isCancelled && (
               <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 border border-rose-200 dark:border-rose-900/50">
                 Cancelled
@@ -157,87 +188,34 @@ function ClassRow({ cls, copiedLink, onCopyLink, onSelectDetail, onEdit, canEdit
 
             {isProposed && (
               <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200 dark:border-amber-900/50">
-                Proposed
+                {statusStr === "rescheduled" ? "Rescheduled" : "Proposed"}
               </span>
             )}
           </div>
 
           <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
             <UserCircleIcon className="w-4 h-4 text-gray-400 flex-shrink-0" />
-            <span className="truncate font-medium">{getStaffName(cls)}</span>
+            <span className="break-words font-medium">Class #{cls.id} · {getStaffName(cls)}</span>
           </div>
         </div>
       </div>
 
-      {/* Middle Side: Date Range (Start Date -> End Date) & Weekly Schedule */}
-      <div className="flex flex-wrap items-center gap-3 sm:gap-4 lg:gap-6 min-w-[280px] sm:min-w-[320px] flex-1">
-        {/* Start Date & End Date Timeline */}
-        <div className={`flex flex-col px-3.5 py-2 rounded-xl border flex-1 sm:flex-initial min-w-[190px] ${
-          isProposed 
-            ? "bg-amber-50/60 dark:bg-amber-950/20 border-amber-200 dark:border-amber-900/40" 
-            : isCancelled
-            ? "bg-rose-50/40 dark:bg-rose-950/15 border-rose-200 dark:border-rose-900/40"
-            : "bg-gray-50 dark:bg-gray-700/40 border-gray-100 dark:border-gray-700/60"
-        }`}>
-          <div className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-gray-400 dark:text-gray-400 mb-1">
-            <CalendarDaysIcon className="w-3.5 h-3.5 text-blue-500" />
-            <span>Duration Timeline</span>
-          </div>
-          <div className="flex items-center gap-2 text-xs font-bold text-gray-800 dark:text-gray-200">
-            <span>{formatDate(startDate)}</span>
-            <span className="text-gray-400 font-normal">to</span>
-            <span>{formatDate(endDate)}</span>
-          </div>
+      <div className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900/50">
+        <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-blue-700 dark:text-blue-300">
+          <CalendarDaysIcon className="h-3.5 w-3.5 shrink-0" /> Latest schedule
+          {updatedLabel && <span className="rounded-full bg-blue-100 px-2 py-0.5 normal-case tracking-normal dark:bg-blue-950" title={cls.updated_at}>{updatedLabel}</span>}
         </div>
-
-        {/* Weekly Schedule Days & Times */}
-        <div className="flex flex-col justify-center flex-1 sm:flex-initial min-w-[140px]">
-          <div className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-gray-400 dark:text-gray-400 mb-1">
-            <ClockIcon className="w-3.5 h-3.5 text-emerald-500" />
-            <span>Weekly Schedule</span>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {cls.schedules && cls.schedules.length > 0 ? (
-              cls.schedules.map((s, idx) => {
-                const startTimeFormatted = formatTime(s.start_time);
-                const endTimeFormatted = s.end_time 
-                  ? formatTime(s.end_time) 
-                  : calculateEndTime(s.start_time, s.duration_minutes || 90);
-
-                return (
-                  <span 
-                    key={idx} 
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold shadow-2xs ${
-                      isCancelled 
-                        ? "bg-gray-100 dark:bg-gray-700 text-gray-400 line-through" 
-                        : "bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-800/40"
-                    }`}
-                    title={`${s.day_of_week} from ${startTimeFormatted} to ${endTimeFormatted}`}
-                  >
-                    <span className="font-black text-emerald-800 dark:text-emerald-300">
-                      {s.day_of_week.substring(0, 3).toUpperCase()}:
-                    </span>
-                    <span>{startTimeFormatted}</span>
-                    {endTimeFormatted && (
-                      <span className="text-emerald-600/70 dark:text-emerald-400/70 text-[10px] font-medium">
-                        - {endTimeFormatted}
-                      </span>
-                    )}
-                  </span>
-                );
-              })
-            ) : (
-              <span className="text-xs text-gray-400 italic">No schedule</span>
-            )}
-          </div>
+        <p className="mt-1 text-lg font-black text-slate-950 dark:text-white sm:text-xl">{periodRange(range)}</p>
+        <div className="mt-1 space-y-1 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+          {rows.map((row, i) => <p key={row.id ?? i}>{weeklySlot(row)}</p>)}
         </div>
       </div>
 
       {/* Right Side: Links & Actions */}
-      <div className="flex items-center justify-between sm:justify-end gap-2 pt-2 lg:pt-0 border-t lg:border-t-0 border-gray-100 dark:border-gray-700/40">
+      <div className="flex min-w-0 flex-wrap items-center gap-2 xl:justify-end">
         {/* Join Link */}
         {link && !isCancelled ? (
-          <div className="flex items-center gap-1.5 bg-blue-50/80 dark:bg-blue-900/30 px-3 py-2 rounded-xl border border-blue-200 dark:border-blue-800/50 shadow-2xs">
+          <div className="order-3 flex min-h-[44px] items-center gap-1.5 bg-blue-50/80 dark:bg-blue-900/30 px-3 py-2 rounded-xl border border-blue-200 dark:border-blue-800/50 shadow-2xs">
             <VideoCameraIcon className="w-4 h-4 text-blue-600 dark:text-blue-400 flex-shrink-0" />
             <a
               href={link}
@@ -276,13 +254,15 @@ function ClassRow({ cls, copiedLink, onCopyLink, onSelectDetail, onEdit, canEdit
         <button
           onClick={(e) => {
             e.stopPropagation();
-            onSelectDetail(cls);
+            setShowSessions((open) => !open);
           }}
-          className="flex items-center gap-1.5 px-3.5 py-2 bg-blue-50/80 hover:bg-[#0F2843] hover:text-white dark:bg-blue-950/30 dark:hover:bg-blue-600 text-[#0F2843] dark:text-blue-300 rounded-xl transition-all font-bold text-xs shadow-xs"
-          title="View Master Class Details & Conditions"
+          type="button"
+          aria-expanded={showSessions}
+          className="order-1 flex min-h-[44px] items-center gap-1.5 px-3 py-2 bg-blue-50/80 hover:bg-[#0F2843] hover:text-white dark:bg-blue-950/30 dark:hover:bg-blue-600 text-[#0F2843] dark:text-blue-300 rounded-xl transition-all font-bold text-xs shadow-xs"
+          title="View sessions in the displayed schedule period"
         >
           <Icon icon="mdi:eye-outline" className="w-4 h-4" />
-          <span>View</span>
+          <span>View sessions</span>
         </button>
 
         {/* Edit Button - Restricted to Admins & COOs */}
@@ -292,15 +272,22 @@ function ClassRow({ cls, copiedLink, onCopyLink, onSelectDetail, onEdit, canEdit
               e.stopPropagation();
               onEdit(cls);
             }}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-gray-100 hover:bg-[#0F2843] hover:text-white dark:bg-gray-700 dark:hover:bg-blue-600 rounded-xl transition-all text-gray-700 dark:text-gray-200 font-bold text-xs shadow-xs"
+            className="order-2 flex min-h-[44px] items-center gap-1.5 px-3 py-2 bg-gray-100 hover:bg-[#0F2843] hover:text-white dark:bg-gray-700 dark:hover:bg-blue-600 rounded-xl transition-all text-gray-700 dark:text-gray-200 font-bold text-xs shadow-xs"
             title="Edit Master Class"
           >
             <Icon icon="mdi:pencil-outline" className="w-4 h-4" />
-            <span>Edit</span>
+            <span>Edit class</span>
           </button>
         )}
       </div>
-    </div>
+      </div>
+      {showSessions && (
+        <div className="border-t border-slate-200 px-4 py-2 dark:border-slate-700 sm:px-5">
+          <button type="button" onClick={() => onSelectDetail({ ...cls, start_date: range.start, end_date: range.end, schedules: rows })} className="min-h-[44px] text-xs font-bold text-blue-700 dark:text-blue-300">Class details</button>
+          <ScheduleSessions rows={rows} range={range} />
+        </div>
+      )}
+    </article>
   );
 }
 
@@ -309,6 +296,8 @@ export default function MasterClassList() {
   // --- STATE ---
   const [classes, setClasses] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [sort, setSort] = useState("activity");
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all"); // 'all', 'active', 'inactive'
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -327,8 +316,10 @@ export default function MasterClassList() {
   // --- FETCHING LOGIC ---
   const fetchClasses = useCallback(async () => {
     setLoading(true);
+    setLoadError(false);
     try {
       const response = await axios.get(`${API_BASE_URL}/api/admin/classes/all`, {
+        params: canEditClasses ? { view: "registry" } : undefined,
         headers: { 
           "Authorization": `Bearer ${token}`,
           "Accept": "application/json"
@@ -340,12 +331,11 @@ export default function MasterClassList() {
       if (Array.isArray(fetchedClasses)) {
         setClasses(fetchedClasses);
       } else {
-        setClasses([]);
+        setLoadError(true);
       }
 
-    } catch (error) {
-      console.error("Endpoint failed:", error.response?.status, error.response?.data);
-      setClasses([]); 
+    } catch {
+      setLoadError(true);
       setToast({
         type: "error",
         message: "Failed to load classes."
@@ -353,7 +343,7 @@ export default function MasterClassList() {
     } finally {
       setLoading(false);
     }
-  }, [API_BASE_URL, token]);
+  }, [API_BASE_URL, token, canEditClasses]);
 
   // Fetch classes on component mount
   useEffect(() => {
@@ -372,41 +362,10 @@ export default function MasterClassList() {
     setShowCreateModal(true);
   };
 
-  // --- FILTERED CLASSES (Latest to Oldest) ---
-  const filteredClasses = useMemo(() => {
-    if (!Array.isArray(classes)) return [];
-    const list = classes.filter(cls => {
-      // Status filter
-      if (statusFilter !== "all") {
-        const s = String(cls.status || "active").toLowerCase().trim();
-        if (statusFilter === "cancelled") {
-          if (s !== "cancelled" && s !== "canceled") return false;
-        } else if (s !== statusFilter) {
-          return false;
-        }
-      }
-
-      // Search filter
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const titleMatch = cls.title?.toLowerCase().includes(q);
-        const descMatch = cls.description?.toLowerCase().includes(q);
-        const subjectMatch = cls.subject?.name?.toLowerCase().includes(q);
-        const tutorMatch = getStaffName(cls).toLowerCase().includes(q);
-        return titleMatch || descMatch || subjectMatch || tutorMatch;
-      }
-
-      return true;
-    });
-
-    // Sort latest created / scheduled first (descending)
-    return list.sort((a, b) => {
-      const dateA = new Date(a.created_at || a.start_date || 0).getTime();
-      const dateB = new Date(b.created_at || b.start_date || 0).getTime();
-      if (dateB !== dateA) return dateB - dateA;
-      return (b.id || 0) - (a.id || 0);
-    });
-  }, [classes, searchQuery, statusFilter]);
+  const counts = useMemo(() => classRegistryCounts(classes), [classes]);
+  const filteredClasses = useMemo(() => filterAdminMasterClasses(classes, {
+    query: searchQuery, status: statusFilter, sort,
+  }), [classes, searchQuery, statusFilter, sort]);
 
   // --- RENDER ---
   return (
@@ -447,7 +406,7 @@ export default function MasterClassList() {
         />
       )}
 
-      <div className="p-6 max-w-[1600px] xl:px-10 mx-auto w-full">
+      <div className="min-w-0 px-3 py-4 sm:p-6 max-w-[1600px] xl:px-10 mx-auto w-full">
 
         {/* ========= Header & Controls Bar ========= */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
@@ -475,22 +434,41 @@ export default function MasterClassList() {
         </div>
 
         {/* ========= Filter & Search Controls ========= */}
-        <div className="flex flex-wrap items-center gap-4 mb-6 bg-white dark:bg-gray-800 p-3 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-4 mb-6 bg-white dark:bg-gray-800 p-3 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm">
           {/* Search */}
-          <div className="relative flex-1 min-w-[260px]">
+          <div className="relative w-full min-w-0 md:flex-1">
             <MagnifyingGlassIcon className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
             <input
               type="text"
-              placeholder="Search by class title, subject, instructor..."
+              placeholder="Search by class title, subject or tutor"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-11 pr-4 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl text-sm font-semibold text-gray-800 dark:text-white focus:ring-2 focus:ring-[#0F2843] dark:focus:ring-blue-500 focus:border-transparent bg-gray-50/50 dark:bg-gray-900/50 placeholder:text-gray-400"
+              className="min-h-[44px] w-full pl-11 pr-3 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl text-sm font-semibold text-gray-800 dark:text-white focus:ring-2 focus:ring-[#0F2843] dark:focus:ring-blue-500 focus:border-transparent bg-gray-50/50 dark:bg-gray-900/50 placeholder:text-gray-400"
             />
           </div>
 
+          <label className="order-3 flex items-center gap-2 text-xs font-bold md:order-none">
+            <span className="sr-only">Sort</span>
+            <select
+              value={sort}
+              onChange={(event) => setSort(event.target.value)}
+              className="min-h-[44px] rounded-lg border border-gray-200 bg-white p-2 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-slate-100"
+            >
+              <option value="activity">Recent activity</option>
+              <option value="created">Newest created</option>
+            </select>
+          </label>
+
+          <label className="flex items-center gap-2 text-xs font-bold md:hidden">
+            <span className="sr-only">Class status</span>
+            <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}
+              className="min-h-[44px] max-w-full rounded-lg border border-slate-200 bg-white p-2 text-sm capitalize dark:border-slate-700 dark:bg-slate-900">
+              {masterClassStatuses.map((status) => <option key={status} value={status}>{status === "all" ? "All statuses" : status}</option>)}
+            </select>
+          </label>
           {/* Status Pills */}
-          <div className="flex items-center gap-1.5 bg-gray-100 dark:bg-gray-700/50 p-1 rounded-xl flex-wrap">
-            {["all", "active", "rescheduled", "cancelled", "inactive"].map((status) => (
+          <div className="hidden md:flex items-center gap-1.5 bg-gray-100 dark:bg-gray-700/50 p-1 rounded-xl flex-wrap">
+            {masterClassStatuses.map((status) => (
               <button
                 key={status}
                 onClick={() => setStatusFilter(status)}
@@ -500,17 +478,27 @@ export default function MasterClassList() {
                     : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
                 }`}
               >
-                {status === "all" ? `All (${classes.length})` : status}
+                {status}{!loadError && !loading ? " (" + (counts[status] || 0) + ")" : ""}
               </button>
             ))}
           </div>
         </div>
 
         {/* ========= Classes List ========= */}
+        {!loading && !loadError && (
+          <p className="mb-3 text-xs font-medium text-gray-500" role="status">
+            Showing {filteredClasses.length} of {counts.all} master classes
+          </p>
+        )}
         {loading ? (
           <div className="text-center py-20 bg-white dark:bg-gray-800 rounded-3xl border border-gray-100 dark:border-gray-700">
             <div className="animate-spin rounded-full h-12 w-12 border-b-4 border-[#0F2843] dark:border-blue-500 mx-auto" />
             <p className="mt-4 text-sm font-bold text-gray-500">Loading master classes...</p>
+          </div>
+        ) : loadError ? (
+          <div role="alert" className="rounded-3xl border border-gray-100 p-10 text-center dark:border-gray-700">
+            <p>Couldn’t load the master class list.</p>
+            <button type="button" onClick={fetchClasses} className="mt-3 font-bold underline">Try again</button>
           </div>
         ) : filteredClasses.length === 0 ? (
           <div className="text-center py-20 bg-white dark:bg-gray-800 rounded-3xl border border-gray-100 dark:border-gray-700">
@@ -534,8 +522,8 @@ export default function MasterClassList() {
             )}
           </div>
         ) : (
-          <div className="bg-white dark:bg-gray-800 rounded-3xl border border-gray-100 dark:border-gray-700 shadow-sm p-3">
-            <div className="divide-y divide-gray-100 dark:divide-gray-700/40">
+          <div>
+            <div className="space-y-3">
               {filteredClasses.map(cls => (
                 <ClassRow 
                   key={cls.id} 
@@ -561,6 +549,7 @@ export default function MasterClassList() {
           onConditionUpdated={canEditClasses ? (updatedClass) => {
             setClasses((prev) => prev.map((c) => (c.id === updatedClass.id ? { ...c, ...updatedClass } : c)));
             setSelectedClassDetail(updatedClass);
+            fetchClasses();
           } : null}
           canManageCondition={canEditClasses}
         />
