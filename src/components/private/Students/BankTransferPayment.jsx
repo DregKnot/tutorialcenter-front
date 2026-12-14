@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 import { Icon } from "@iconify/react";
+import { normalizeBillingCycle } from "../../../utils/billingCycle.js";
 
 const API_BASE_URL =
   process.env.REACT_APP_API_URL || "http://tutorialcenter-back.test" || "http://localhost:8000";
@@ -202,7 +203,7 @@ export default function BankTransferPayment({
             { 
               student_id: Number(studentId), 
               course_enrollment_id: Number(item.enrollmentId),
-              billing_cycle: item.billingCycle || undefined,
+              billing_cycle: normalizeBillingCycle(item.billingCycle ?? item.billing_cycle),
               is_renewal: Boolean(item.isRenewal),
               guardian_id: item.guardianId || undefined,
               subjects: sanitizedSubjects,
