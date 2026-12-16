@@ -135,6 +135,15 @@ const getSubjectTheme = (name = "") => {
   };
 };
 
+const getStudentPhone = (student) =>
+  String(
+    student?.tel ||
+      student?.phone ||
+      student?.phone_number ||
+      student?.guardian?.tel ||
+      ""
+  ).trim();
+
 const extractTutorInfo = (source) => {
   if (!source) return { name: "Assigned Tutor", initials: "AT", email: "" };
   const staffs = source.staffs || source.staff || [];
@@ -503,7 +512,11 @@ export default function StaffStudentSchedule() {
         const tutorMatch = (session.tutor_name || "").toLowerCase().includes(q);
 
         const enrolled = getEnrolledStudentsForClass(session);
-        const studentMatch = enrolled.some((st) => `${st.firstname} ${st.surname} ${st.email}`.toLowerCase().includes(q));
+        const studentMatch = enrolled.some((st) =>
+          `${st.firstname || ""} ${st.surname || ""} ${getStudentPhone(st)}`
+            .toLowerCase()
+            .includes(q)
+        );
 
         if (!titleMatch && !subjectMatch && !tutorMatch && !studentMatch) return false;
       }
@@ -671,7 +684,7 @@ export default function StaffStudentSchedule() {
             <MagnifyingGlassIcon className="w-5 h-5 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Search by subject (e.g. Physics), topic, tutor, or student name..."
+              placeholder="Search by subject (e.g. Physics), topic, tutor, student name or phone..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full pl-12 pr-4 py-3.5 bg-gray-50/90 dark:bg-black/30 backdrop-blur-md border border-gray-200/80 dark:border-white/15 rounded-2xl text-xs font-bold text-gray-800 dark:text-white placeholder-gray-400 outline-none focus:ring-4 focus:ring-[#BB9E7F]/20 focus:border-[#BB9E7F] transition-all shadow-inner"
@@ -908,7 +921,7 @@ export default function StaffStudentSchedule() {
                                           <p className="font-bold text-gray-900 dark:text-white truncate">
                                             {student.firstname} {student.surname}
                                           </p>
-                                          <p className="text-[10px] text-gray-400 truncate">{student.email}</p>
+                                          <p className="text-[10px] text-gray-400 truncate">{getStudentPhone(student) || "—"}</p>
                                         </div>
                                       </div>
                                     </td>
