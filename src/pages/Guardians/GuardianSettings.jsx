@@ -1,7 +1,19 @@
 import React, { useState, useEffect, useCallback } from "react";
 import axios from "axios";
-import { ChevronLeftIcon, PencilSquareIcon, EnvelopeIcon, PhoneIcon } from "@heroicons/react/24/outline";
+import {
+  ChevronLeftIcon,
+  PencilSquareIcon,
+  EnvelopeIcon,
+  PhoneIcon,
+  KeyIcon,
+} from "@heroicons/react/24/outline";
 import GuardianDashboardLayout from "../../components/private/Guardians/GuardianDashboardLayout.jsx";
+import {
+  OTPModal,
+  PasswordChangeModal,
+  SuccessModal,
+  ContactInputModal,
+} from "../../components/private/Students/SettingsModals.jsx";
 
 const API_BASE_URL =
   process.env.REACT_APP_API_URL || "http://tutorialcenter-back.test" || "http://localhost:8000";
@@ -27,6 +39,15 @@ export default function GuardianSettings() {
 
   // "menu" | "edit_profile" (mirrors StudentSettings UX)
   const [activeView, setActiveView] = useState("menu");
+
+  // Account Flow Modal States ('input' | 'otp' | 'password' | 'success' | null)
+  const [modalType, setModalType] = useState(null);
+  const [flowContext, setFlowContext] = useState(null); // 'password' | 'email' | 'phone'
+  const [flowTarget, setFlowTarget] = useState("");
+  const [otpToken, setOtpToken] = useState("");
+  const [modalLoading, setModalLoading] = useState(false);
+  const [modalTitle, setModalTitle] = useState("");
+  const [modalMessage, setModalMessage] = useState("");
 
   const [formData, setFormData] = useState({
     firstname: "",
@@ -181,6 +202,166 @@ export default function GuardianSettings() {
     }
   };
 
+  // Contact & Password Flow Methods (mirrors StudentSettings)
+  const closeModals = () => {
+    setModalType(null);
+    setFlowContext(null);
+    setFlowTarget("");
+    setOtpToken("");
+    setModalLoading(false);
+  };
+
+  const requestOTP = async (context, target) => {
+    if (modalLoading) return;
+    if (!target || !String(target).trim()) {
+      setToast({
+        type: "error",
+        message: "No registered email or phone number found on your guardian account.",
+      });
+      return;
+    }
+
+    setModalLoading(true);
+    try {
+      const trimmedTarget = String(target).trim();
+      const isPassword = context === "password";
+      const endpoint = isPassword
+        ? `${API_BASE_URL}/api/guardians/forget-password`
+        : `${API_BASE_URL}/api/guardians/contact/change/request`;
+
+      let payload;
+      if (isPassword) {
+        const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedTarget);
+        payload = isEmail ? { email: trimmedTarget } : { tel: trimmedTarget };
+      } else {
+        payload = { type: context, value: trimmedTarget };
+      }
+
+      const res = await axios.post(endpoint, payload, {
+        headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+      });
+
+      if (!isPassword && res.data?.value) {
+        setFlowTarget(res.data.value);
+      }
+
+      setModalType("otp");
+    } catch (err) {
+      const validationMsg = Object.values(err.response?.data?.errors || {}).flat().join(" ");
+      const msg =
+        err.response?.status === 429
+          ? "Too many requests. Please wait a moment before trying again."
+          : validationMsg ||
+            err.response?.data?.message ||
+            "Failed to request verification code. Please try again later.";
+      setToast({ type: "error", message: msg });
+      closeModals();
+    } finally {
+      setModalLoading(false);
+    }
+  };
+
+  const initiateFlow = async (context) => {
+    setFlowContext(context);
+    if (context === "password") {
+      const target = guardian?.email || guardian?.tel || "";
+      setFlowTarget(target);
+      await requestOTP("password", target);
+    } else {
+      setModalType("input");
+    }
+  };
+
+  const handleContactInputSubmit = async (newContactValue) => {
+    setFlowTarget(newContactValue);
+    await requestOTP(flowContext, newContactValue);
+  };
+
+  const handleVerifyOTP = async (code) => {
+    if (modalLoading) return;
+    setModalLoading(true);
+    setOtpToken(code);
+
+    try {
+      if (flowContext === "password") {
+        setModalType("password");
+      } else {
+        const confirmRes = await axios.post(
+          `${API_BASE_URL}/api/guardians/contact/change/confirm`,
+          {
+            otp: code,
+            type: flowContext,
+            value: flowTarget,
+          },
+          {
+            headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+          }
+        );
+
+        const updatedGuardian = confirmRes.data?.guardian;
+        if (updatedGuardian) {
+          syncGuardianState(updatedGuardian);
+        } else {
+          const key = flowContext === "email" ? "email" : "tel";
+          const verifiedKey = flowContext === "email" ? "email_verified_at" : "tel_verified_at";
+          syncGuardianState({
+            ...(guardian || {}),
+            [key]: confirmRes.data?.new_value || flowTarget,
+            [verifiedKey]: confirmRes.data?.verified_at || new Date().toISOString(),
+          });
+        }
+
+        setModalTitle(`${flowContext === "email" ? "Email" : "Phone"} Verification`);
+        setModalMessage(
+          `${flowContext === "email" ? "Email" : "Phone Number"} successfully verified`
+        );
+        setModalType("success");
+      }
+    } catch (err) {
+      const validationMsg = Object.values(err.response?.data?.errors || {}).flat().join(" ");
+      setToast({
+        type: "error",
+        message: validationMsg || err.response?.data?.message || "Invalid verification code. Please try again.",
+      });
+    } finally {
+      setModalLoading(false);
+    }
+  };
+
+  const handleSavePassword = async ({ password, confirmPassword }) => {
+    if (modalLoading) return;
+    setModalLoading(true);
+    try {
+      const target = flowTarget || guardian?.email || guardian?.tel || "";
+      const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(target);
+      const payload = {
+        otp: otpToken,
+        password,
+        confirmPassword,
+        ...(isEmail ? { email: target } : { tel: target }),
+      };
+
+      await axios.post(`${API_BASE_URL}/api/guardians/change-password`, payload, {
+        headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+      });
+
+      setModalTitle("Password Update");
+      setModalMessage("Password successfully changed");
+      setModalType("success");
+    } catch (error) {
+      const validationMsg = Object.values(error.response?.data?.errors || {}).flat().join(" ");
+      setToast({
+        type: "error",
+        message:
+          validationMsg ||
+          error.response?.data?.message ||
+          "Failed to change password. Ensure OTP is correct.",
+      });
+    } finally {
+      setModalLoading(false);
+    }
+  };
+
   const fullName =
     guardian?.firstname || guardian?.surname
       ? `${guardian?.firstname || ""} ${guardian?.middlename || ""} ${guardian?.surname || ""}`
@@ -201,13 +382,47 @@ export default function GuardianSettings() {
         </div>
       )}
 
+      <ContactInputModal
+        isOpen={modalType === "input"}
+        onClose={closeModals}
+        type={flowContext}
+        onSubmit={handleContactInputSubmit}
+        loading={modalLoading}
+      />
+      <OTPModal
+        isOpen={modalType === "otp"}
+        onClose={closeModals}
+        contactType={
+          flowContext === "password"
+            ? "registered address"
+            : flowContext === "email"
+            ? "email"
+            : "phone number"
+        }
+        onVerify={handleVerifyOTP}
+        loading={modalLoading}
+        onResend={() => requestOTP(flowContext, flowTarget)}
+      />
+      <PasswordChangeModal
+        isOpen={modalType === "password"}
+        onClose={closeModals}
+        onSave={handleSavePassword}
+        loading={modalLoading}
+      />
+      <SuccessModal
+        isOpen={modalType === "success"}
+        onClose={closeModals}
+        title={modalTitle}
+        message={modalMessage}
+      />
+
       <div className="max-w-5xl mx-auto w-full">
         <div className="mb-6">
           <h1 className="text-2xl font-black text-[#09314F] dark:text-white tracking-tight">
             Account Settings
           </h1>
           <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mt-1">
-            Manage your guardian profile information and photo
+            Manage your guardian profile, email, phone number, and password
           </p>
         </div>
 
@@ -236,35 +451,65 @@ export default function GuardianSettings() {
                   </div>
                 </button>
 
-                <div className="p-4 md:p-5 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 space-y-3">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-full bg-blue-50 text-[#09314F] dark:bg-gray-700 dark:text-blue-400">
-                      <EnvelopeIcon className="w-5 h-5" />
+                <button
+                  type="button"
+                  onClick={() => initiateFlow("email")}
+                  className="w-full flex items-center justify-between p-4 md:p-5 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 hover:shadow-md transition-all group cursor-pointer"
+                >
+                  <div className="flex items-center gap-3 md:gap-4 min-w-0">
+                    <div className="p-2.5 md:p-3 rounded-full bg-blue-50 text-[#09314F] dark:bg-gray-700 dark:text-blue-400 group-hover:bg-[#09314F] group-hover:text-white transition-colors shrink-0">
+                      <EnvelopeIcon className="w-5 h-5 md:w-6 md:h-6" />
                     </div>
-                    <div className="min-w-0">
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
-                        Registered Email
-                      </p>
-                      <p className="text-sm font-bold text-gray-800 dark:text-white truncate">
-                        {guardian?.email || "Not provided"}
-                      </p>
+                    <div className="text-left min-w-0">
+                      <span className="font-bold text-gray-800 dark:text-white text-sm md:text-lg block">
+                        Edit Email Address
+                      </span>
+                      <span className="text-xs text-gray-400 truncate block">
+                        {guardian?.email || "Not set"}
+                      </span>
                     </div>
                   </div>
+                </button>
 
-                  <div className="flex items-center gap-3 pt-2 border-t border-gray-100 dark:border-gray-700">
-                    <div className="p-2 rounded-full bg-blue-50 text-[#09314F] dark:bg-gray-700 dark:text-blue-400">
-                      <PhoneIcon className="w-5 h-5" />
+                <button
+                  type="button"
+                  onClick={() => initiateFlow("phone")}
+                  className="w-full flex items-center justify-between p-4 md:p-5 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 hover:shadow-md transition-all group cursor-pointer"
+                >
+                  <div className="flex items-center gap-3 md:gap-4 min-w-0">
+                    <div className="p-2.5 md:p-3 rounded-full bg-blue-50 text-[#09314F] dark:bg-gray-700 dark:text-blue-400 group-hover:bg-[#09314F] group-hover:text-white transition-colors shrink-0">
+                      <PhoneIcon className="w-5 h-5 md:w-6 md:h-6" />
                     </div>
-                    <div className="min-w-0">
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
-                        Registered Phone Number
-                      </p>
-                      <p className="text-sm font-bold text-gray-800 dark:text-white">
-                        {guardian?.tel || "Not provided"}
-                      </p>
+                    <div className="text-left min-w-0">
+                      <span className="font-bold text-gray-800 dark:text-white text-sm md:text-lg block">
+                        Edit Phone Number
+                      </span>
+                      <span className="text-xs text-gray-400 block">
+                        {guardian?.tel || "Not set"}
+                      </span>
                     </div>
                   </div>
-                </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => initiateFlow("password")}
+                  className="w-full flex items-center justify-between p-4 md:p-5 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 hover:shadow-md transition-all group cursor-pointer"
+                >
+                  <div className="flex items-center gap-3 md:gap-4">
+                    <div className="p-2.5 md:p-3 rounded-full bg-blue-50 text-[#09314F] dark:bg-gray-700 dark:text-blue-400 group-hover:bg-[#09314F] group-hover:text-white transition-colors">
+                      <KeyIcon className="w-5 h-5 md:w-6 md:h-6" />
+                    </div>
+                    <div className="text-left">
+                      <span className="font-bold text-gray-800 dark:text-white text-sm md:text-lg block">
+                        Change Password
+                      </span>
+                      <span className="text-xs text-gray-400">
+                        Verify via OTP and set a new password
+                      </span>
+                    </div>
+                  </div>
+                </button>
               </div>
             ) : (
               <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 border border-gray-100 dark:border-gray-700 shadow-sm">
