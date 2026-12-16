@@ -74,6 +74,8 @@ export default function AdminStudentViewModal({ studentId, onClose, onUpdate, is
   const [toast, setToast] = useState(null);
   const [isEditing, setIsEditing] = useState(false);
   const [editForm, setEditForm] = useState({});
+  const [profilePictureFile, setProfilePictureFile] = useState(null);
+  const [profilePreviewUrl, setProfilePreviewUrl] = useState(null);
 
   const [allCourses, setAllCourses] = useState([]);
   const [allSubjects, setAllSubjects] = useState([]);
@@ -177,6 +179,8 @@ export default function AdminStudentViewModal({ studentId, onClose, onUpdate, is
         location: data.information?.location || data.location || "",
         address: data.information?.address || data.address || "",
       });
+      setProfilePictureFile(null);
+      setProfilePreviewUrl(null);
     } catch (error) {
       console.error("Failed to fetch student details", error);
       setToast({ type: "error", message: "Failed to load student details" });
@@ -527,14 +531,41 @@ export default function AdminStudentViewModal({ studentId, onClose, onUpdate, is
     setEditForm(prev => ({ ...prev, [name]: value }));
   };
 
+  const handleProfilePictureChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setProfilePictureFile(file);
+    setProfilePreviewUrl(URL.createObjectURL(file));
+  };
+
   const handleUpdateProfile = async () => {
     setSubmitting(true);
     try {
-      await axios.put(`${API_BASE_URL}/api/${apiPrefix}/students/${studentId}`, editForm, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      if (profilePictureFile) {
+        const data = new FormData();
+        Object.entries(editForm).forEach(([key, val]) => {
+          if (val !== undefined && val !== null && val !== "") {
+            data.append(key, val);
+          }
+        });
+        data.append("profile_picture", profilePictureFile);
+        data.append("_method", "PUT");
+
+        await axios.post(`${API_BASE_URL}/api/${apiPrefix}/students/${studentId}`, data, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "multipart/form-data",
+          },
+        });
+      } else {
+        await axios.put(`${API_BASE_URL}/api/${apiPrefix}/students/${studentId}`, editForm, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+      }
       setToast({ type: "success", message: "Profile updated successfully" });
       setIsEditing(false);
+      setProfilePictureFile(null);
+      setProfilePreviewUrl(null);
       fetchStudentDetails();
       if (onUpdate) onUpdate();
     } catch (error) {
@@ -577,22 +608,57 @@ export default function AdminStudentViewModal({ studentId, onClose, onUpdate, is
           {/* Top Section: Avatar + Primary Fields */}
           <div className="flex flex-col md:flex-row gap-6 mb-8 items-start">
             {/* Avatar Placeholder */}
-            <div className="w-44 h-44 shrink-0 relative group">
-              <div className="w-full h-full rounded-[20px] overflow-hidden border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 flex items-center justify-center relative">
-                {studentInfo?.profile_picture ? (
-                  <img src={`${API_BASE_URL.replace('/api', '')}/storage/${studentInfo.profile_picture}`} className="w-full h-full object-cover" alt="Profile" />
-                ) : (
-                  <div className="w-full h-full bg-[#0F2843] dark:bg-gray-700 text-white flex items-center justify-center text-5xl font-black">
-                    {(studentInfo?.firstname?.[0] || "U").toUpperCase()}
-                  </div>
-                )}
-                
-                {isSuspended && (
-                  <div className="absolute -top-2 -right-2 bg-red-500 text-white px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest shadow-lg">
-                    Suspended
-                  </div>
-                )}
+            <div className="w-44 shrink-0 flex flex-col items-center gap-2">
+              <div className="w-44 h-44 relative group">
+                <div className="w-full h-full rounded-[20px] overflow-hidden border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 flex items-center justify-center relative">
+                  {profilePreviewUrl || studentInfo?.profile_picture ? (
+                    <img
+                      src={
+                        profilePreviewUrl ||
+                        `${API_BASE_URL.replace('/api', '')}/storage/${studentInfo.profile_picture}`
+                      }
+                      className="w-full h-full object-cover"
+                      alt="Profile"
+                    />
+                  ) : (
+                    <div className="w-full h-full bg-[#0F2843] dark:bg-gray-700 text-white flex items-center justify-center text-5xl font-black">
+                      {(studentInfo?.firstname?.[0] || "U").toUpperCase()}
+                    </div>
+                  )}
+
+                  {isEditing && !isPreview && staffRole !== "advisor" && (
+                    <label className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-white text-xs font-bold cursor-pointer gap-1">
+                      <Icon icon="heroicons:camera-solid" className="w-6 h-6" />
+                      <span>Change Photo</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleProfilePictureChange}
+                        className="sr-only"
+                      />
+                    </label>
+                  )}
+
+                  {isSuspended && (
+                    <div className="absolute -top-2 -right-2 bg-red-500 text-white px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest shadow-lg">
+                      Suspended
+                    </div>
+                  )}
+                </div>
               </div>
+
+              {isEditing && !isPreview && staffRole !== "advisor" && (
+                <label className="text-[11px] font-black uppercase tracking-wider text-[#0F2843] dark:text-[#C5A97A] hover:underline cursor-pointer flex items-center gap-1">
+                  <Icon icon="heroicons:camera" className="w-3.5 h-3.5" />
+                  <span>{profilePictureFile ? "Change Selected Image" : "Upload Student Image"}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleProfilePictureChange}
+                    className="sr-only"
+                  />
+                </label>
+              )}
             </div>
 
             {/* Name/Email Inputs (2 columns inside) */}
@@ -1169,7 +1235,15 @@ export default function AdminStudentViewModal({ studentId, onClose, onUpdate, is
         {/* Footer Area with Action Buttons */}
         <div className="px-8 pb-8 flex items-center gap-4">
           <button 
-            onClick={() => isEditing ? setIsEditing(false) : onClose()}
+            onClick={() => {
+              if (isEditing) {
+                setIsEditing(false);
+                setProfilePictureFile(null);
+                setProfilePreviewUrl(null);
+              } else {
+                onClose();
+              }
+            }}
             className="flex-1 py-4 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-black text-sm uppercase tracking-widest rounded-xl shadow-sm hover:shadow-md active:scale-[0.98] transition-all flex items-center justify-center gap-2"
           >
             {isEditing ? "Cancel Edit" : "Close View"}

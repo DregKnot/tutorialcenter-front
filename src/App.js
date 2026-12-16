@@ -33,6 +33,7 @@ const GuardianPerformance = lazy(() => import("./pages/Guardians/GuardianPerform
 const GuardianAuditLogs = lazy(() => import("./pages/Guardians/GuardianAuditLogs.jsx"));
 const GuardianPayments = lazy(() => import("./pages/Guardians/GuardianPayments.jsx"));
 const GuardianAddWard = lazy(() => import("./pages/Guardians/GuardianAddWard.jsx"));
+const GuardianSettings = lazy(() => import("./pages/Guardians/GuardianSettings.jsx"));
 const GuardianRegistration = lazy(() => import("./pages/public/GuardianSignup/GuardianRegistration.jsx").then(module => ({ default: module.GuardianRegistration })));
 const GuardianPhoneVerification = lazy(() => import("./pages/public/GuardianSignup/GuardianPhoneVerification.jsx"));
 const GuardianEmailVerification = lazy(() => import("./pages/public/GuardianSignup/GuardianEmailVerification.jsx"));
@@ -228,6 +229,7 @@ function App() {
               <Route path="/guardian/audit-logs" element={<GuardianAuditLogs />} />
               <Route path="/guardian/payments" element={<GuardianPayments />} />
               <Route path="/guardian/add-ward" element={<GuardianAddWard />} />
+              <Route path="/guardian/settings" element={<GuardianSettings />} />
             </Route>
 
             {/* Shared Classroom / Masterclass Live Session Routes (Students & Staff) */}

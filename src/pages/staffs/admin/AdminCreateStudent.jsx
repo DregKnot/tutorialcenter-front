@@ -1799,6 +1799,8 @@ export default function AdminCreateStudent() {
   const [verificationModal, setVerificationModal] = useState(null);
   const [autofillSource, setAutofillSource] = useState(null);
   const [countryCode, setCountryCode] = useState("+234");
+  const [profilePicture, setProfilePicture] = useState(null);
+  const [profilePicturePreview, setProfilePicturePreview] = useState(null);
 
   const [formData, setFormData] = useState({
     student_id: null,
@@ -2260,6 +2262,12 @@ export default function AdminCreateStudent() {
     });
 
     setAutofillSource({ ...student, attachedPayment: payment });
+    setProfilePicture(null);
+    setProfilePicturePreview(
+      student.profile_picture
+        ? `${API_BASE_URL.replace("/api", "")}/storage/${student.profile_picture}`
+        : null
+    );
     setErrors({});
     setMode("create");
 
@@ -2279,6 +2287,8 @@ export default function AdminCreateStudent() {
 
   const handleClearAutofill = () => {
     setAutofillSource(null);
+    setProfilePicture(null);
+    setProfilePicturePreview(null);
     setFormData({
       student_id: null,
       payment_id: null,
@@ -2425,7 +2435,29 @@ export default function AdminCreateStudent() {
 
       console.log(`[AdminCreateStudent] [POST] Submitting Registration -> ${endpoint}`, payload);
 
-      const res = await axios.post(endpoint, payload, config);
+      let requestBody = payload;
+      let requestConfig = config;
+      if (profilePicture) {
+        const multipart = new FormData();
+        Object.entries(payload).forEach(([key, value]) => {
+          if (Array.isArray(value)) {
+            value.forEach((entry) => multipart.append(`${key}[]`, entry));
+          } else if (value !== undefined && value !== null) {
+            multipart.append(key, value);
+          }
+        });
+        multipart.append("profile_picture", profilePicture);
+        requestBody = multipart;
+        requestConfig = {
+          ...config,
+          headers: {
+            ...(config?.headers || {}),
+            "Content-Type": "multipart/form-data",
+          },
+        };
+      }
+
+      const res = await axios.post(endpoint, requestBody, requestConfig);
       console.log("[AdminCreateStudent] Registration Response:", res.data);
 
       setToast({
@@ -2449,6 +2481,8 @@ export default function AdminCreateStudent() {
 
       // Reset form
       setAutofillSource(null);
+      setProfilePicture(null);
+      setProfilePicturePreview(null);
       setCountryCode("+234");
       setFormData({
         student_id: null,
@@ -3842,6 +3876,64 @@ export default function AdminCreateStudent() {
                       </h3>
                     </div>
                     <div className="p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                      {/* Profile Picture Upload */}
+                      <div className="sm:col-span-2 lg:col-span-3 flex flex-col sm:flex-row sm:items-center gap-4 pb-2 border-b border-gray-100 dark:border-gray-800">
+                        <div className="w-20 h-20 rounded-2xl overflow-hidden bg-gray-100 dark:bg-[#06243A] border-2 border-dashed border-gray-200 dark:border-gray-700 flex items-center justify-center shrink-0">
+                          {profilePicturePreview ? (
+                            <img
+                              src={profilePicturePreview}
+                              alt="Student preview"
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <UserIcon className="w-8 h-8 text-gray-400" />
+                          )}
+                        </div>
+                        <div className="space-y-1.5 min-w-0">
+                          <label className="block text-[10px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-widest">
+                            Student Profile Picture (Optional)
+                          </label>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <input
+                              type="file"
+                              name="profile_picture"
+                              accept="image/*"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (!file) return;
+                                setProfilePicture(file);
+                                setProfilePicturePreview(URL.createObjectURL(file));
+                                if (errors.profile_picture) {
+                                  setErrors((prev) => ({ ...prev, profile_picture: null }));
+                                }
+                              }}
+                              className="text-xs text-gray-500 dark:text-gray-300 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-[#09314F] file:text-white hover:file:bg-[#09314F]/90 cursor-pointer"
+                            />
+                            {profilePicture && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setProfilePicture(null);
+                                  setProfilePicturePreview(
+                                    autofillSource?.profile_picture
+                                      ? `${API_BASE_URL.replace("/api", "")}/storage/${autofillSource.profile_picture}`
+                                      : null
+                                  );
+                                }}
+                                className="px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider text-red-600 bg-red-50 dark:bg-red-950/40 hover:bg-red-100"
+                              >
+                                Remove
+                              </button>
+                            )}
+                          </div>
+                          {errors.profile_picture && (
+                            <p className="text-[10px] text-red-500 font-bold">
+                              {errors.profile_picture}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
                       {/* First Name */}
                       <div>
                         <label className="block text-[10px] font-black text-gray-400 dark:text-gray-500 mb-2 uppercase tracking-widest">
