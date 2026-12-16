@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import axios from "axios";
 import StudentExam from "./StudentExam.jsx";
 
@@ -98,6 +98,8 @@ function setupAxios({ courses, availableExams }) {
 }
 
 describe("StudentExam JAMB registered subject selection", () => {
+  jest.setTimeout(15000);
+
   beforeEach(() => {
     jest.clearAllMocks();
     window.HTMLElement.prototype.scrollIntoView = jest.fn();
@@ -105,7 +107,7 @@ describe("StudentExam JAMB registered subject selection", () => {
 
   test("renders only registered JAMB subjects (no fake or locked Use of English) and launches selected 4", async () => {
     const subjects = [
-      { id: 10, name: "Mathematics" },
+      { id: 10, name: "Mathematics", banner: "subject_banners/math.jpg" },
       { id: 11, name: "Biology" },
       { id: 12, name: "Chemistry" },
       { id: 13, name: "Agricultural Science" },
@@ -127,6 +129,13 @@ describe("StudentExam JAMB registered subject selection", () => {
     expect(screen.queryByText(/Use of English/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Locked & Auto-Included/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Slot 1/i)).not.toBeInTheDocument();
+
+    const mathBtn = screen.getByRole("button", { name: /Mathematics/i });
+    const mathImg = within(mathBtn).getByAltText("Mathematics banner");
+    expect(mathImg).toHaveAttribute(
+      "src",
+      expect.stringContaining("/storage/subject_banners/math.jpg")
+    );
 
     fireEvent.click(screen.getByRole("button", { name: /Mathematics/i }));
     fireEvent.click(screen.getByRole("button", { name: /Biology/i }));

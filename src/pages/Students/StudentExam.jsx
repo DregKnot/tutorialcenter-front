@@ -456,6 +456,19 @@ export default function StudentExam() {
     return null;
   };
 
+  const DEFAULT_SUBJECT_BANNER =
+    "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?q=80&w=2070&auto=format&fit=crop";
+
+  const getSubjectBannerUrl = (sub) => {
+    const raw = sub?.banner || sub?.image;
+    if (!raw) return DEFAULT_SUBJECT_BANNER;
+    const trimmed = String(raw).trim();
+    if (/^(https?:\/\/|data:|blob:)/i.test(trimmed)) return trimmed;
+    if (trimmed.startsWith("/storage/")) return `${API_BASE_URL}${trimmed}`;
+    if (trimmed.startsWith("storage/")) return `${API_BASE_URL}/${trimmed}`;
+    return `${API_BASE_URL}/storage/${trimmed.replace(/^\/+/, "")}`;
+  };
+
   // Reset sub-selections when course changes
   const handleCourseSelect = (course) => {
     setSelectedCourse(course);
@@ -1519,8 +1532,10 @@ export default function StudentExam() {
                       </p>
                     </div>
                   ) : (
-                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                    <div className="flex flex-wrap gap-3.5">
                       {availableJambSubjects.map((sub) => {
+                        const name = sub.name || sub.title || "Subject";
+                        const bannerUrl = getSubjectBannerUrl(sub);
                         const isSelected = jambSelectedSubjects.some(
                           (item) => String(item.id) === String(sub.id)
                         );
@@ -1530,19 +1545,42 @@ export default function StudentExam() {
                             type="button"
                             aria-pressed={isSelected}
                             onClick={() => handleToggleJambSubject(sub)}
-                            className={`p-4 rounded-2xl border text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C5A97A] ${
+                            className={`w-[155px] sm:w-[175px] md:w-[190px] shrink-0 p-3 rounded-2xl border text-left transition-all duration-200 group flex flex-col justify-between focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C5A97A] ${
                               isSelected
-                                ? "bg-[#09314F] text-white border-[#C5A97A] ring-2 ring-[#C5A97A]/30"
-                                : "bg-white dark:bg-[#09314F]/40 border-gray-200 dark:border-[#09314F] hover:border-[#C5A97A] text-[#09314F] dark:text-white"
+                                ? "bg-[#09314F] text-white border-[#C5A97A] ring-2 ring-[#C5A97A]/30 shadow-md"
+                                : "bg-white dark:bg-[#09314F]/40 border-gray-200 dark:border-[#09314F] hover:border-[#C5A97A] text-[#09314F] dark:text-white shadow-sm"
                             }`}
                           >
-                            <span className="flex items-center justify-between gap-2 mb-2 text-[10px] font-bold">
-                              <span>{isSelected ? "Selected" : "Registered"}</span>
-                              {isSelected && <Icon aria-hidden="true" icon="lucide:check" className="w-4 h-4" />}
-                            </span>
-                            <span className="block text-sm font-black break-words">
-                              {sub.name || sub.title || "Subject"}
-                            </span>
+                            <div className="w-full h-20 rounded-xl overflow-hidden mb-2.5 relative shrink-0 bg-gray-100 dark:bg-[#06243A]">
+                              <img
+                                src={bannerUrl}
+                                alt={`${name} banner`}
+                                onError={(e) => {
+                                  e.currentTarget.onerror = null;
+                                  e.currentTarget.src = DEFAULT_SUBJECT_BANNER;
+                                }}
+                                className="w-full h-full object-cover rounded-xl transition-transform duration-500 ease-out group-hover:scale-105"
+                              />
+                              <div className="absolute inset-0 bg-black/10 dark:bg-black/30 pointer-events-none" />
+                              {isSelected && (
+                                <span className="absolute top-2 right-2 bg-[#C5A97A] text-[#09314F] p-1 rounded-full shadow-md flex items-center justify-center">
+                                  <Icon aria-hidden="true" icon="lucide:check" className="w-3 h-3 stroke-[3]" />
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="min-w-0 w-full">
+                              <span
+                                className={`text-[9px] font-black uppercase tracking-widest block ${
+                                  isSelected ? "text-[#C5A97A]" : "text-gray-400 dark:text-[#C5A97A]/80"
+                                }`}
+                              >
+                                {isSelected ? "Selected" : "Registered"}
+                              </span>
+                              <span className="block text-xs sm:text-sm font-black uppercase tracking-tight truncate mt-0.5">
+                                {name}
+                              </span>
+                            </div>
                           </button>
                         );
                       })}
@@ -1829,9 +1867,7 @@ export default function StudentExam() {
                         {availableCourseSubjects.map((sub, idx) => {
                           const name = sub.name || sub.title || "Subject";
                           const isSelected = selectedSubject && String(selectedSubject.id) === String(sub.id);
-                          const bannerUrl = sub.banner
-                            ? (sub.banner.startsWith("http") ? sub.banner : `${API_BASE_URL}/storage/${sub.banner}`)
-                            : "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?q=80&w=2070&auto=format&fit=crop";
+                          const bannerUrl = getSubjectBannerUrl(sub);
 
                           return (
                             <div
