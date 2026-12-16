@@ -37,6 +37,7 @@ import ClassSessionStatusBadge, {
 } from "../../../components/common/ClassSessionStatusBadge.jsx";
 import AdminSessionActionModal from "../../../components/private/staffs/AdminSessionActionModal.jsx";
 import { extractClassStaffInfo } from "../../../utils/classStaffUtils.js";
+import { sortSessionsEarliestFirst } from "../../../utils/sessionSort.js";
 
 // Official Tutorial Center African Time Zone (West Africa Time / UTC+1)
 const AFRICAN_TIMEZONE = "Africa/Lagos";
@@ -314,11 +315,11 @@ export default function AdminCalendar() {
   const totalRecordings = useMemo(() => sessions.filter(s => s.recording_link || s.recording_url).length, [sessions]);
   const activeTutorsCount = useMemo(() => availableTutors.length, [availableTutors]);
 
-  // Sessions for Selected Date in Day Modal
+  // Sessions for Selected Date in Day Modal (earliest to latest)
   const selectedDateSessions = useMemo(() => {
     if (!selectedDateForModal) return [];
     const dateStr = getAfricanDateYMD(selectedDateForModal);
-    return filteredSessions.filter(s => s.session_date === dateStr);
+    return sortSessionsEarliestFirst(filteredSessions.filter(s => s.session_date === dateStr));
   }, [selectedDateForModal, filteredSessions]);
 
   // --- CALENDAR NAVIGATION HELPERS ---

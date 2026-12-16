@@ -5,6 +5,7 @@ import DashboardLayout from "../../components/private/Students/DashboardLayout.j
 import axios from "axios";
 import { Icon } from "@iconify/react";
 import EmbeddedVideoModal from "../../components/private/EmbeddedVideoModal.jsx";
+import { sortSessionsEarliestFirst } from "../../utils/sessionSort.js";
 import ClassSessionStatusBadge, {
   isSessionCancelled,
   isSessionRescheduled,
@@ -346,23 +347,27 @@ export default function StudentCalendar() {
     });
   }, [currentDate]);
 
-  // Sessions Filtering
+  // Sessions Filtering (earliest to latest)
   const getSessionsForDate = useCallback((date) => {
     const targetYMD = getAfricanDateYMD(date);
-    return sessions.filter((s) => {
-      if (isSessionCancelled(s)) return false;
-      return getAfricanDateYMD(s.session_date) === targetYMD;
-    });
+    return sortSessionsEarliestFirst(
+      sessions.filter((s) => {
+        if (isSessionCancelled(s)) return false;
+        return getAfricanDateYMD(s.session_date) === targetYMD;
+      })
+    );
   }, [sessions]);
 
   const getSessionsForDateAndHour = useCallback((date, hour) => {
     const targetYMD = getAfricanDateYMD(date);
-    return sessions.filter((s) => {
-      if (isSessionCancelled(s)) return false;
-      if (getAfricanDateYMD(s.session_date) !== targetYMD) return false;
-      const startHour = parseInt((s.starts_at || "00:00").split(":")[0], 10);
-      return startHour === hour;
-    });
+    return sortSessionsEarliestFirst(
+      sessions.filter((s) => {
+        if (isSessionCancelled(s)) return false;
+        if (getAfricanDateYMD(s.session_date) !== targetYMD) return false;
+        const startHour = parseInt((s.starts_at || "00:00").split(":")[0], 10);
+        return startHour === hour;
+      })
+    );
   }, [sessions]);
 
   // Navigation handlers
