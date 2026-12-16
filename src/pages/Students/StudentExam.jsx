@@ -28,8 +28,8 @@ export default function StudentExam() {
   const [selectedYear, setSelectedYear] = useState(null);
   const [timer, setTimer] = useState("50"); // default value
 
-  // JAMB 4-Subject State
-  const [jambElectives, setJambElectives] = useState([]);
+  // JAMB Registered Subject State (up to 4)
+  const [jambSelectedSubjects, setJambSelectedSubjects] = useState([]);
   const [jambSubjectYears, setJambSubjectYears] = useState({}); // { [subjectId]: exam_year_id }
   const [activeJambSubjectId, setActiveJambSubjectId] = useState(null);
 
@@ -461,8 +461,10 @@ export default function StudentExam() {
     setSelectedCourse(course);
     setSelectedSubject(null);
     setSelectedYear(null);
-    setJambElectives([]);
+    setJambSelectedSubjects([]);
     setJambSubjectYears({});
+    setSelectedJambPaperTypes({});
+    setSelectedPaperType("");
     setActiveJambSubjectId(null);
     const isJamb = String(course?.title || course?.name || course?.course?.title || "").toUpperCase().includes("JAMB");
     if (isJamb) {
@@ -472,37 +474,20 @@ export default function StudentExam() {
     }
   };
 
-  // Helper to extract compulsory Use of English for JAMB
-  const getCourseEnglishSubject = (course) => {
-    if (!course) return null;
-    const subs = getAvailableSubjectsForCourse(course);
-    return (
-      subs.find((s) => {
-        const name = String(s.name || s.title || "").toLowerCase();
-        return name.includes("english") || name.includes("use of english");
-      }) || subs[0] || null
-    );
-  };
+  // Toggle any registered JAMB subject equally (up to Math.min(4, registeredSubjects.length))
+  const handleToggleJambSubject = (subject) => {
+    const registeredCount = selectedCourse ? getAvailableSubjectsForCourse(selectedCourse).length : 0;
+    const maxSelectable = Math.min(4, registeredCount) || 4;
 
-  // Helper to extract available electives for JAMB
-  const getCourseElectiveSubjects = (course) => {
-    if (!course) return [];
-    const subs = getAvailableSubjectsForCourse(course);
-    const eng = getCourseEnglishSubject(course);
-    return subs.filter((s) => String(s.id) !== String(eng?.id));
-  };
-
-  // Toggle elective selection (up to 3)
-  const handleToggleJambElective = (subject) => {
-    setJambElectives((prev) => {
+    setJambSelectedSubjects((prev) => {
       const exists = prev.some((s) => String(s.id) === String(subject.id));
       if (exists) {
         return prev.filter((s) => String(s.id) !== String(subject.id));
       }
-      if (prev.length >= 3) {
+      if (prev.length >= maxSelectable) {
         setToast({
           type: "warning",
-          message: "You can select up to 3 elective subjects in addition to compulsory English.",
+          message: `You can select up to ${maxSelectable} ${maxSelectable === 1 ? "subject" : "subjects"} for your JAMB practice.`,
         });
         return prev;
       }
@@ -510,11 +495,10 @@ export default function StudentExam() {
     });
   };
 
-  // Auto-initialize each JAMB subject with its latest available year and active subject
+  // Auto-initialize each selected JAMB subject with its latest available year and active subject
   useEffect(() => {
     if (!isJambSelected || !selectedCourse) return;
-    const engSub = getCourseEnglishSubject(selectedCourse);
-    const allSubjects = [engSub, ...jambElectives].filter(Boolean);
+    const allSubjects = jambSelectedSubjects.filter(Boolean);
 
     setJambSubjectYears((prev) => {
       const next = { ...prev };
@@ -531,16 +515,13 @@ export default function StudentExam() {
       return changed ? next : prev;
     });
 
-    if (engSub) {
-      setActiveJambSubjectId((prevActive) => {
-        if (!prevActive || !allSubjects.some((s) => String(s.id) === String(prevActive))) {
-          return engSub.id;
-        }
-        return prevActive;
-      });
-    }
+    setActiveJambSubjectId((prevActive) =>
+      allSubjects.some((sub) => String(sub.id) === String(prevActive))
+        ? prevActive
+        : allSubjects[0]?.id ?? null
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isJambSelected, selectedCourse, jambElectives, availableExams]);
+  }, [isJambSelected, selectedCourse, jambSelectedSubjects, availableExams]);
 
   const handleSelectJambSubjectYear = (subjectId, examYearId) => {
     setJambSubjectYears((prev) => ({
@@ -553,11 +534,9 @@ export default function StudentExam() {
   const getActiveSubjectsWithPaperTypes = useCallback(() => {
     if (isJambSelected) {
       if (!selectedCourse) return [];
-      const engSub = getCourseEnglishSubject(selectedCourse);
-      const allFour = [engSub, ...jambElectives].filter(Boolean);
       const result = [];
 
-      allFour.forEach((sub) => {
+      jambSelectedSubjects.forEach((sub) => {
         const subYears = getAvailableYearsForSubject(sub.id);
         const selectedYearId = jambSubjectYears[sub.id];
         const chosenYear =
@@ -606,7 +585,7 @@ export default function StudentExam() {
   }, [
     isJambSelected,
     selectedCourse,
-    jambElectives,
+    jambSelectedSubjects,
     jambSubjectYears,
     selectedJambPaperTypes,
     selectedSubject,
@@ -651,28 +630,29 @@ export default function StudentExam() {
 
   // Start Practice Action Integration
   const handleStartPractice = async () => {
-    // 1. JAMB 4-Subject Launch Flow
+    // 1. JAMB Registered Subjects Launch Flow (1 to 4 subjects)
     if (isJambSelected) {
-      const engSub = getCourseEnglishSubject(selectedCourse);
-      if (!engSub) {
+      const availableJambSubjects = getAvailableSubjectsForCourse(selectedCourse);
+      const requiredCount = Math.min(4, availableJambSubjects.length);
+      if (requiredCount === 0) {
         setToast({
           type: "error",
-          message: "Could not find compulsory English subject for this JAMB package.",
+          message: "No practice exams are currently available for your registered JAMB subjects.",
         });
         return;
       }
-      if (jambElectives.length !== 3) {
+      if (jambSelectedSubjects.length !== requiredCount) {
         setToast({
           type: "warning",
-          message: `Please select 3 electives for your JAMB combination (currently selected: ${jambElectives.length} of 3).`,
+          message: `Please select ${requiredCount} ${requiredCount === 1 ? "subject" : "subjects"} for your JAMB practice (currently selected: ${jambSelectedSubjects.length} of ${requiredCount}).`,
         });
         return;
       }
 
-      const allFour = [engSub, ...jambElectives];
+      const selectedList = jambSelectedSubjects;
       const examYearIds = [];
 
-      for (const sub of allFour) {
+      for (const sub of selectedList) {
         const subYears = getAvailableYearsForSubject(sub.id);
 
         if (!subYears || subYears.length === 0) {
@@ -697,7 +677,7 @@ export default function StudentExam() {
         };
 
         const jambPaperTypesMap = {};
-        allFour.forEach((sub) => {
+        selectedList.forEach((sub) => {
           const subYears = getAvailableYearsForSubject(sub.id);
           const selectedExamYearId = jambSubjectYears[sub.id];
           const chosenYear =
@@ -713,15 +693,28 @@ export default function StudentExam() {
           }
         });
 
-        const response = await axios.post(
-          `${API_BASE_URL}/api/students/exams/start-jamb`,
-          {
-            exam_year_ids: examYearIds,
-            timer: parseInt(timer, 10) || 120,
-            ...(Object.keys(jambPaperTypesMap).length > 0 ? { paper_types: jambPaperTypesMap } : {}),
-          },
-          { headers }
-        );
+        const parsedTimer = parseInt(timer, 10) || 120;
+        const response =
+          examYearIds.length === 1
+            ? await axios.post(
+                `${API_BASE_URL}/api/students/exams/start/${examYearIds[0]}`,
+                {
+                  timer: parsedTimer,
+                  ...(jambPaperTypesMap[selectedList[0].id]
+                    ? { paper_type: jambPaperTypesMap[selectedList[0].id] }
+                    : {}),
+                },
+                { headers }
+              )
+            : await axios.post(
+                `${API_BASE_URL}/api/students/exams/start-jamb`,
+                {
+                  exam_year_ids: examYearIds,
+                  timer: parsedTimer,
+                  ...(Object.keys(jambPaperTypesMap).length > 0 ? { paper_types: jambPaperTypesMap } : {}),
+                },
+                { headers }
+              );
 
         console.log("Start JAMB Exam API Response:", response.data);
         const attemptId = response.data?.attempt?.id || response.data?.attempt_id || response.data?.id;
@@ -1230,7 +1223,7 @@ export default function StudentExam() {
                         Choose Course
                       </h4>
                       <p className="text-[11px] text-gray-400 leading-relaxed">
-                        Pick from your enrolled exam bodies (WAEC, JAMB, GCE).
+                        Choose the exam you’re preparing for: JAMB or an available O’Level course.
                       </p>
                     </div>
                   </div>
@@ -1250,7 +1243,11 @@ export default function StudentExam() {
                         Select Subject
                       </h4>
                       <p className="text-[11px] text-gray-400 leading-relaxed">
-                        Choose your target subject of choice from the syllabus.
+                        {selectedCourse && isJambSelected
+                          ? `Select ${Math.min(4, getAvailableSubjectsForCourse(selectedCourse).length) || 4} of your registered JAMB subjects.`
+                          : selectedCourse
+                            ? "Choose one subject to practise at a time."
+                            : "JAMB lets you combine up to four registered subjects. O’Level uses one at a time."}
                       </p>
                     </div>
                   </div>
@@ -1270,7 +1267,9 @@ export default function StudentExam() {
                         Choose Year
                       </h4>
                       <p className="text-[11px] text-gray-400 leading-relaxed">
-                        Select past questions by your preferred exam year.
+                        {selectedCourse && isJambSelected
+                          ? "Choose a past-question year for each selected subject."
+                          : "Choose the past-question year and a paper type if offered."}
                       </p>
                     </div>
                   </div>
@@ -1290,7 +1289,7 @@ export default function StudentExam() {
                         Configure Time
                       </h4>
                       <p className="text-[11px] text-gray-400 leading-relaxed">
-                        Set custom countdown from 10 to 120 minutes.
+                        Review the countdown and adjust it if you need more or less time.
                       </p>
                     </div>
                   </div>
@@ -1310,7 +1309,7 @@ export default function StudentExam() {
                         Locked Screen
                       </h4>
                       <p className="text-[11px] text-gray-400 leading-relaxed">
-                        Fullscreen lockdown CBT mode with active focus protection.
+                        Review your choices, then start the timed practice in full screen.
                       </p>
                     </div>
                   </div>
@@ -1351,7 +1350,7 @@ export default function StudentExam() {
                       Choose Enrolled Exam Body
                     </h4>
                     <p className="text-[11px] text-gray-400 font-medium">
-                      Select the curriculum syllabus you wish to practice today
+                      Choose JAMB to practice your registered JAMB subjects, or an O’Level course for one subject at a time.
                     </p>
                   </div>
                 </div>
@@ -1492,124 +1491,69 @@ export default function StudentExam() {
               )}
             </div>
 
-            {/* 2. JAMB 4-Subject Combination Hub */}
-            {selectedCourse && isJambSelected && (
+            {/* 2. JAMB Registered Subject Selection Hub */}
+            {selectedCourse && isJambSelected && (() => {
+              const availableJambSubjects = getAvailableSubjectsForCourse(selectedCourse);
+              const targetJambCount = Math.min(4, availableJambSubjects.length);
+              return (
               <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
-                {/* Header Strip */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-gray-100 dark:border-gray-800">
-                  <div className="flex items-center gap-3">
-                    <span className="w-7 h-7 rounded-xl bg-[#C5A97A]/20 border border-[#C5A97A]/40 text-[#C5A97A] font-black text-xs flex items-center justify-center shadow-sm">
-                      02
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="text-sm font-black text-[#09314F] dark:text-white">
+                      02 · Choose your registered JAMB subjects
+                    </h4>
+                    <span role="status" className="text-xs font-bold text-[#09314F] dark:text-white">
+                      {jambSelectedSubjects.length} of {targetJambCount} selected
                     </span>
-                    <div>
-                      <h4 className="text-sm font-black text-[#09314F] dark:text-white uppercase tracking-wider">
-                        Configure JAMB UTME Combination
-                      </h4>
-                      <p className="text-[11px] text-gray-400 font-medium">
-                        Standard JAMB format: Use of English is compulsory + pick 3 electives for your course
+                  </div>
+                  <p className="text-xs text-gray-600 dark:text-gray-300">
+                    {targetJambCount > 0
+                      ? `Tap ${targetJambCount} ${targetJambCount === 1 ? "subject" : "subjects"} from your registered list below in any order. Tap a selected subject again to remove it.`
+                      : "Only subjects you registered for JAMB with available past questions appear here."}
+                  </p>
+                  {availableJambSubjects.length === 0 ? (
+                    <div role="status" className="p-6 text-center bg-gray-50 dark:bg-gray-800/30 rounded-3xl border border-dashed border-gray-200 dark:border-gray-700">
+                      <Icon icon="lucide:book-open" className="w-8 h-8 text-gray-400 mx-auto mb-2 opacity-60" />
+                      <p className="text-sm font-bold text-gray-600 dark:text-gray-300">
+                        No practice exams are currently available for your registered JAMB subjects.
                       </p>
                     </div>
-                  </div>
-
-                  <span className={`px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider border shrink-0 ${
-                    jambElectives.length === 3
-                      ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/30"
-                      : "bg-amber-500/10 text-amber-500 border-amber-500/30"
-                  }`}>
-                    {jambElectives.length === 3 ? "3 of 3 Electives Selected" : `${jambElectives.length} of 3 Electives Selected`}
-                  </span>
-                </div>
-
-                {/* Slot 1: Compulsory Use of English */}
-                {(() => {
-                  const engSub = getCourseEnglishSubject(selectedCourse);
-                  return (
-                    <div className="bg-gradient-to-r from-[#09314F] to-[#0c3f66] text-white rounded-3xl p-5 md:p-6 border-2 border-[#C5A97A]/50 shadow-lg relative overflow-hidden flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                      <div className="flex items-center gap-4">
-                        <div className="w-12 h-12 rounded-2xl bg-[#C5A97A]/20 border border-[#C5A97A]/50 flex items-center justify-center text-[#C5A97A] shrink-0">
-                          <Icon icon="lucide:lock" className="w-6 h-6" />
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest bg-[#C5A97A] text-[#09314F]">
-                              Slot 1 • Compulsory
-                            </span>
-                            <span className="text-[10px] text-gray-300 font-bold uppercase">
-                              Required for all UTME Candidates
-                            </span>
-                          </div>
-                          <h3 className="text-lg font-black text-white uppercase tracking-tight mt-1">
-                            {engSub?.name || "Use of English"}
-                          </h3>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2 self-start sm:self-center px-3 py-1.5 rounded-xl bg-black/30 border border-white/10 text-xs font-bold text-gray-300">
-                        <Icon icon="lucide:shield-check" className="w-4 h-4 text-emerald-400" />
-                        <span>Locked &amp; Auto-Included</span>
-                      </div>
-                    </div>
-                  );
-                })()}
-
-                {/* Slots 2-4: Elective Selection Grid */}
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h5 className="text-xs font-black uppercase tracking-wider text-[#09314F] dark:text-white flex items-center gap-2">
-                      <span>Select Your 3 Elective Subjects</span>
-                      <span className="text-gray-400 font-normal">
-                        ({3 - jambElectives.length} more needed)
-                      </span>
-                    </h5>
-                  </div>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-                    {getCourseElectiveSubjects(selectedCourse).map((sub) => {
-                      const isSelected = jambElectives.some((s) => String(s.id) === String(sub.id));
-                      const electiveIdx = jambElectives.findIndex((s) => String(s.id) === String(sub.id));
-                      const subName = sub.name || sub.title || "Elective";
-
-                      return (
-                        <div
-                          key={sub.id}
-                          onClick={() => handleToggleJambElective(sub)}
-                          className={`p-4 rounded-2xl border transition-all duration-200 cursor-pointer select-none flex flex-col justify-between relative group ${
-                            isSelected
-                              ? "bg-[#09314F] text-white border-[#C5A97A] ring-2 ring-[#C5A97A]/30 shadow-md scale-[1.01]"
-                              : "bg-white dark:bg-[#09314F]/40 border-gray-100 dark:border-[#09314F] hover:border-gray-300 text-gray-700 dark:text-gray-200 hover:scale-[1.01]"
-                          }`}
-                        >
-                          <div className="flex items-start justify-between gap-2 mb-2">
-                            <span className={`text-[9px] font-black uppercase tracking-widest ${
-                              isSelected ? "text-[#C5A97A]" : "text-gray-400"
-                            }`}>
-                              {isSelected ? `Elective ${electiveIdx + 1}` : "Elective"}
-                            </span>
-                            <div className={`w-5 h-5 rounded-full flex items-center justify-center border text-[10px] font-bold ${
+                  ) : (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                      {availableJambSubjects.map((sub) => {
+                        const isSelected = jambSelectedSubjects.some(
+                          (item) => String(item.id) === String(sub.id)
+                        );
+                        return (
+                          <button
+                            key={sub.id}
+                            type="button"
+                            aria-pressed={isSelected}
+                            onClick={() => handleToggleJambSubject(sub)}
+                            className={`p-4 rounded-2xl border text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C5A97A] ${
                               isSelected
-                                ? "bg-[#C5A97A] border-[#C5A97A] text-[#09314F]"
-                                : "border-gray-300 dark:border-gray-600 group-hover:border-[#C5A97A]"
-                            }`}>
-                              {isSelected ? <Icon icon="lucide:check" className="w-3 h-3 stroke-[3]" /> : null}
-                            </div>
-                          </div>
-
-                          <h4 className={`text-sm font-black uppercase tracking-tight truncate ${
-                            isSelected ? "text-white" : "text-[#09314F] dark:text-white"
-                          }`}>
-                            {subName}
-                          </h4>
-                        </div>
-                      );
-                    })}
-                  </div>
+                                ? "bg-[#09314F] text-white border-[#C5A97A] ring-2 ring-[#C5A97A]/30"
+                                : "bg-white dark:bg-[#09314F]/40 border-gray-200 dark:border-[#09314F] hover:border-[#C5A97A] text-[#09314F] dark:text-white"
+                            }`}
+                          >
+                            <span className="flex items-center justify-between gap-2 mb-2 text-[10px] font-bold">
+                              <span>{isSelected ? "Selected" : "Registered"}</span>
+                              {isSelected && <Icon aria-hidden="true" icon="lucide:check" className="w-4 h-4" />}
+                            </span>
+                            <span className="block text-sm font-black break-words">
+                              {sub.name || sub.title || "Subject"}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
 
                 {/* Sub-Configuration (Year & Timer) for JAMB */}
-                {jambElectives.length === 3 && (() => {
-                  const engSub = getCourseEnglishSubject(selectedCourse);
-                  const allFour = [engSub, ...jambElectives].filter(Boolean);
-                  const activeSub = allFour.find((s) => String(s.id) === String(activeJambSubjectId)) || allFour[0];
+                {targetJambCount > 0 && jambSelectedSubjects.length === targetJambCount && (() => {
+                  const selectedList = jambSelectedSubjects;
+                  const activeSub = selectedList.find((s) => String(s.id) === String(activeJambSubjectId)) || selectedList[0];
                   const activeYears = activeSub ? getAvailableYearsForSubject(activeSub.id) : [];
                   const activeChosenYearId = activeSub ? jambSubjectYears[activeSub.id] : null;
 
@@ -1628,7 +1572,7 @@ export default function StudentExam() {
                               </h4>
                             </div>
                             <p className="text-xs text-gray-500 dark:text-gray-400">
-                              Click any subject below to select its past question year.
+                              Tap each subject to check or change its year. Years do not have to match.
                             </p>
                           </div>
                           <div className="text-[10px] font-bold text-[#C5A97A] bg-[#C5A97A]/10 border border-[#C5A97A]/20 px-3 py-1 rounded-full uppercase tracking-wider self-start sm:self-center">
@@ -1636,10 +1580,9 @@ export default function StudentExam() {
                           </div>
                         </div>
 
-                        {/* 4 Subject Cards Grid */}
+                        {/* Selected Subject Cards Grid */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                          {allFour.map((sub, idx) => {
-                            const isEnglish = idx === 0;
+                          {selectedList.map((sub, idx) => {
                             const isActive = String(sub.id) === String(activeSub?.id);
                             const subYears = getAvailableYearsForSubject(sub.id);
                             const chosenId = jambSubjectYears[sub.id];
@@ -1661,7 +1604,7 @@ export default function StudentExam() {
                                   <span className={`text-[9px] font-black uppercase tracking-widest ${
                                     isActive ? "text-[#C5A97A]" : "text-gray-400"
                                   }`}>
-                                    {isEnglish ? "Slot 1 • Compulsory" : `Elective ${idx}`}
+                                    Subject {idx + 1}
                                   </span>
                                   {isActive ? (
                                     <span className="flex items-center gap-1 text-[9px] font-bold text-[#C5A97A] uppercase bg-[#C5A97A]/20 px-1.5 py-0.5 rounded-md">
@@ -1756,7 +1699,7 @@ export default function StudentExam() {
                             </h4>
                           </div>
                           <p className="text-xs text-gray-500 dark:text-gray-400">
-                            Standard official JAMB UTME exam duration is 2 hours (120 minutes).
+                            The countdown applies to your selected JAMB practice. Keep it or tap to adjust it.
                           </p>
                         </div>
 
@@ -1783,7 +1726,7 @@ export default function StudentExam() {
                                 05
                               </span>
                               <h4 className="text-[15px] font-black uppercase tracking-tight text-[#09314F] dark:text-white">
-                                JAMB UTME Simulation Summary
+                                Review &amp; Start JAMB Practice
                               </h4>
                             </div>
 
@@ -1797,7 +1740,7 @@ export default function StudentExam() {
                               <p>
                                 Subjects:{" "}
                                 <span className="text-[#09314F] dark:text-white font-black ml-1">
-                                  {allFour.map((s) => {
+                                  {selectedList.map((s) => {
                                     const sName = s.name || s.title || "Subject";
                                     const yId = jambSubjectYears[s.id];
                                     const yObj = getAvailableYearsForSubject(s.id).find((y) => String(y.exam_year_id) === String(yId));
@@ -1834,7 +1777,8 @@ export default function StudentExam() {
                   );
                 })()}
               </div>
-            )}
+              );
+            })()}
 
             {/* 2. Select Single Subject (Non-JAMB Courses) */}
             {selectedCourse && !isJambSelected && (
@@ -1849,7 +1793,7 @@ export default function StudentExam() {
                         Select Subject of Choice
                       </h4>
                       <p className="text-[11px] text-gray-400 font-medium">
-                        Choose the specific subject syllabus you want to focus on
+                        Select one subject for this practice. You can practise another subject in a separate session.
                       </p>
                     </div>
                   </div>
@@ -1957,7 +1901,7 @@ export default function StudentExam() {
                       </h4>
                     </div>
                     <p className="text-xs text-gray-500 dark:text-gray-400 mb-6">
-                      Select the year of past questions you want to practice.
+                      Choose the past-question year for this subject. If paper types are available, pick one before starting.
                     </p>
                   </div>
 
@@ -1995,7 +1939,7 @@ export default function StudentExam() {
                       </h4>
                     </div>
                     <p className="text-xs text-gray-500 dark:text-gray-400 mb-6">
-                      Customize duration to fit your practice schedule.
+                      Keep the displayed countdown or adjust it before starting.
                     </p>
                   </div>
 
@@ -2026,7 +1970,7 @@ export default function StudentExam() {
                         05
                       </span>
                       <h4 className="text-[15px] font-black uppercase tracking-tight text-[#09314F] dark:text-white">
-                        Practice Session Summary &amp; Locked Launch
+                        Review &amp; Start O’Level Practice
                       </h4>
                     </div>
 
