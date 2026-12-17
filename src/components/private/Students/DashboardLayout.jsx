@@ -70,7 +70,7 @@ export default function DashboardLayout({
   const fetchPendingSubjectChanges = useCallback(async () => {
     if (!token) return;
     try {
-      const res = await axios.get(`${API_BASE_URL}/api/subject-changes/pending`, {
+      const res = await axios.get(`${API_BASE_URL}/api/students/subject-changes/pending`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       const list = res.data?.pending_changes || [];
