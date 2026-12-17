@@ -268,4 +268,28 @@ describe("StudentExam JAMB registered subject selection", () => {
       );
     });
   });
+
+  test("displays pending indicator for registered JAMB subjects that have no uploaded past questions yet", async () => {
+    const subjects = [
+      { id: 34, name: "Use Of English" },
+      { id: 36, name: "Physics" },
+      { id: 37, name: "Chemistry" },
+      { id: 38, name: "Biology" },
+    ];
+    const availableExams = [
+      { id: 5001, exam_year_id: 5001, year: 2024, subject_id: 34, subject: subjects[0], exam_body: { course_id: 1 } },
+      { id: 5002, exam_year_id: 5002, year: 2024, subject_id: 36, subject: subjects[1], exam_body: { course_id: 1 } },
+    ];
+    setupAxios({ courses: [jambCourseBase(subjects)], availableExams });
+
+    render(<StudentExam />);
+
+    fireEvent.click(await screen.findByText("JAMB"));
+    expect(screen.getByText("0 of 2 selected")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Use Of English/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Physics/i })).toBeInTheDocument();
+    expect(screen.getByText("Chemistry")).toBeInTheDocument();
+    expect(screen.getByText("Biology")).toBeInTheDocument();
+    expect(screen.getAllByText(/No Past Qs Yet/i)).toHaveLength(2);
+  });
 });

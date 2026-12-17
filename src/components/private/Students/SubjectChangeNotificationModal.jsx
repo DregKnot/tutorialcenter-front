@@ -24,7 +24,7 @@ export default function SubjectChangeNotificationModal({ change, onClose, onAckn
     setLoading(true);
     try {
       await axios.post(
-        `${API_BASE_URL}/api/subject-changes/${change.id}/acknowledge`,
+        `${API_BASE_URL}/api/students/subject-changes/${change.id}/acknowledge`,
         {},
         { headers: { Authorization: `Bearer ${token}` } }
       );
