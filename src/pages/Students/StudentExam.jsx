@@ -326,20 +326,22 @@ export default function StudentExam() {
     fetchInitialData();
   }, [fetchInitialData]);
 
+  const normalizeSubjectName = (name) =>
+    String(name || "").trim().toLowerCase().replace(/\s+/g, " ");
+
   // Derive unique, deduplicated subjects that actually have exams in availableExams for the selected course
   const getAvailableSubjectsForCourse = (course) => {
     if (!course || !availableExams || availableExams.length === 0) return [];
 
     // All subject IDs assigned to this course from database mapping
-    const courseSubIds = new Set(
-      (course.subjects || course.course?.subjects || []).map(s => String(s.id))
-    );
-    const courseId = String(course.id || course.course?.id || course.course_id || "");
+    const courseSubjects = course.subjects || course.course?.subjects || [];
+    const courseSubIds = new Set(courseSubjects.map(s => String(s.id)));
+    const courseId = String(course.course_id || course.course?.id || course.id || "");
 
     const uniqueSubjectsMap = new Map();
 
     availableExams.forEach((exam) => {
-      const subId = String(exam.subject_id || exam.subject?.id);
+      const subId = String(exam.subject_id || exam.subject?.id || "");
       if (!subId) return;
 
       // Check if this exam belongs to the selected course:
@@ -350,7 +352,7 @@ export default function StudentExam() {
 
       if (matchesCourse && !uniqueSubjectsMap.has(subId)) {
         // Find subject info from exam.subject or fallback to course subject data
-        const courseSub = (course.subjects || course.course?.subjects || []).find(s => String(s.id) === subId);
+        const courseSub = courseSubjects.find(s => String(s.id) === subId);
         const examSub = exam.subject || {};
 
         uniqueSubjectsMap.set(subId, {
@@ -363,6 +365,66 @@ export default function StudentExam() {
     });
 
     return Array.from(uniqueSubjectsMap.values());
+  };
+
+  // Registered subjects in this course that do not have any uploaded ExamYear in availableExams yet
+  const getUnavailableRegisteredSubjectsForCourse = (course) => {
+    if (!course) return [];
+    const courseSubjects = course.subjects || course.course?.subjects || [];
+    const available = getAvailableSubjectsForCourse(course);
+    const availableIds = new Set(available.map((s) => String(s.id)));
+    const availableNames = new Set(
+      available.map((s) => normalizeSubjectName(s.name || s.title)).filter(Boolean)
+    );
+
+    return courseSubjects.filter((sub) => {
+      const idMatch = availableIds.has(String(sub.id));
+      const normName = normalizeSubjectName(sub.name || sub.title);
+      const nameMatch = normName && availableNames.has(normName);
+      return !idMatch && !nameMatch;
+    });
+  };
+
+  const renderUnavailableSubjectCard = (sub, compact = true) => {
+    const name = sub.name || sub.title || "Subject";
+    const bannerUrl = getSubjectBannerUrl(sub);
+    return (
+      <div
+        key={`unavail-${sub.id || name}`}
+        aria-disabled="true"
+        title="No past questions uploaded for this subject yet"
+        className={`${
+          compact ? "w-[155px] sm:w-[175px] md:w-[190px] p-3 rounded-2xl" : "w-[180px] md:w-[210px] p-4 rounded-3xl"
+        } shrink-0 border border-dashed border-gray-200 dark:border-white/15 bg-gray-50/70 dark:bg-[#06243A]/40 text-left flex flex-col justify-between opacity-75 cursor-not-allowed select-none`}
+      >
+        <div
+          className={`w-full ${
+            compact ? "h-20 rounded-xl mb-2.5" : "h-24 rounded-2xl mb-3"
+          } overflow-hidden relative shrink-0 bg-gray-100 dark:bg-[#06243A] grayscale`}
+        >
+          <img
+            src={bannerUrl}
+            alt={`${name} banner`}
+            onError={(e) => {
+              e.currentTarget.onerror = null;
+              e.currentTarget.src = DEFAULT_SUBJECT_BANNER;
+            }}
+            className="w-full h-full object-cover opacity-70"
+          />
+          <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-amber-500/90 text-[#09314F] text-[9px] font-black uppercase tracking-wider shadow-sm">
+            No Past Qs Yet
+          </span>
+        </div>
+        <div className="min-w-0 w-full">
+          <span className="text-[9px] font-black uppercase tracking-widest block text-amber-600 dark:text-amber-400">
+            Registered · Pending Questions
+          </span>
+          <span className="block text-xs sm:text-sm font-black uppercase tracking-tight truncate mt-0.5 text-gray-500 dark:text-gray-300">
+            {name}
+          </span>
+        </div>
+      </div>
+    );
   };
 
   // Cross-reference: Check if subject is available in availableExams
@@ -1507,6 +1569,7 @@ export default function StudentExam() {
             {/* 2. JAMB Registered Subject Selection Hub */}
             {selectedCourse && isJambSelected && (() => {
               const availableJambSubjects = getAvailableSubjectsForCourse(selectedCourse);
+              const unavailableJambSubjects = getUnavailableRegisteredSubjectsForCourse(selectedCourse);
               const targetJambCount = Math.min(4, availableJambSubjects.length);
               return (
               <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
@@ -1524,7 +1587,7 @@ export default function StudentExam() {
                       ? `Tap ${targetJambCount} ${targetJambCount === 1 ? "subject" : "subjects"} from your registered list below in any order. Tap a selected subject again to remove it.`
                       : "Only subjects you registered for JAMB with available past questions appear here."}
                   </p>
-                  {availableJambSubjects.length === 0 ? (
+                  {availableJambSubjects.length === 0 && unavailableJambSubjects.length === 0 ? (
                     <div role="status" className="p-6 text-center bg-gray-50 dark:bg-gray-800/30 rounded-3xl border border-dashed border-gray-200 dark:border-gray-700">
                       <Icon icon="lucide:book-open" className="w-8 h-8 text-gray-400 mx-auto mb-2 opacity-60" />
                       <p className="text-sm font-bold text-gray-600 dark:text-gray-300">
@@ -1584,6 +1647,7 @@ export default function StudentExam() {
                           </button>
                         );
                       })}
+                      {unavailableJambSubjects.map((sub) => renderUnavailableSubjectCard(sub, true))}
                     </div>
                   )}
                 </div>
@@ -1843,7 +1907,8 @@ export default function StudentExam() {
 
                 {(() => {
                   const availableCourseSubjects = getAvailableSubjectsForCourse(selectedCourse);
-                  if (!availableCourseSubjects || availableCourseSubjects.length === 0) {
+                  const unavailableCourseSubjects = getUnavailableRegisteredSubjectsForCourse(selectedCourse);
+                  if ((!availableCourseSubjects || availableCourseSubjects.length === 0) && unavailableCourseSubjects.length === 0) {
                     return (
                       <div className="p-8 text-center bg-gray-50 dark:bg-gray-800/30 rounded-3xl border border-dashed border-gray-200 dark:border-gray-700">
                         <Icon icon="lucide:book-open" className="w-10 h-10 text-gray-400 mx-auto mb-3 opacity-50" />
@@ -1915,6 +1980,7 @@ export default function StudentExam() {
                             </div>
                           );
                         })}
+                        {unavailableCourseSubjects.map((sub) => renderUnavailableSubjectCard(sub, false))}
                       </div>
                     </div>
                   );

@@ -1,8 +1,61 @@
 /* eslint-disable react/no-unknown-property */
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { useMemo, useRef } from 'react';
+import { Component, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { EffectComposer, Bloom } from '@react-three/postprocessing';
+
+const isWebGLAvailable = () => {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return false;
+  try {
+    const canvas = document.createElement('canvas');
+    const opts = { antialias: true, powerPreference: 'high-performance', alpha: true };
+    const ctx =
+      canvas.getContext('webgl2', opts) ||
+      canvas.getContext('webgl', opts) ||
+      canvas.getContext('experimental-webgl', opts);
+    if (!ctx) return false;
+    ctx.getExtension?.('WEBGL_lose_context')?.loseContext();
+    return true;
+  } catch (e) {
+    return false;
+  }
+};
+
+class WebGLErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch() {
+    if (this.props.onError) {
+      this.props.onError();
+    }
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return this.props.fallback || null;
+    }
+    return this.props.children;
+  }
+}
+
+const AntigravityFallback = () => (
+  <div
+    data-testid="antigravity-fallback"
+    aria-hidden="true"
+    className="w-full h-full pointer-events-none relative overflow-hidden"
+  >
+    <div className="absolute -top-24 -left-24 w-72 h-72 rounded-full bg-[#09314F]/10 dark:bg-[#09314F]/30 blur-3xl animate-pulse" />
+    <div className="absolute top-1/3 right-[-4rem] w-64 h-64 rounded-full bg-[#BB9E7F]/15 dark:bg-[#BB9E7F]/20 blur-3xl animate-pulse" />
+    <div className="absolute -bottom-24 left-1/4 w-72 h-72 rounded-full bg-[#E83831]/10 dark:bg-[#E83831]/15 blur-3xl animate-pulse" />
+  </div>
+);
 
 const AntigravityInner = ({
   count = 300,
@@ -191,19 +244,44 @@ const AntigravityInner = ({
 };
 
 const Antigravity = props => {
+  const [webglReady, setWebglReady] = useState(() => isWebGLAvailable());
+
+  useEffect(() => {
+    if (!webglReady) return undefined;
+
+    // @react-three/fiber invokes WebGLRenderer creation inside async configure(),
+    // so catch WebGL context failures if the browser rejects context creation asynchronously.
+    const handleRejection = (event) => {
+      const msg = String(event?.reason?.message || event?.reason || '');
+      if (msg.toLowerCase().includes('webgl')) {
+        event.preventDefault();
+        setWebglReady(false);
+      }
+    };
+
+    window.addEventListener('unhandledrejection', handleRejection);
+    return () => window.removeEventListener('unhandledrejection', handleRejection);
+  }, [webglReady]);
+
+  if (!webglReady) {
+    return <AntigravityFallback />;
+  }
+
   return (
-    <Canvas
-      camera={{ position: [0, 0, 50], fov: 35 }}
-      gl={{ antialias: true, powerPreference: "high-performance", alpha: true }}
-      onCreated={({ gl }) => {
-        gl.domElement.addEventListener('webglcontextlost', (e) => e.preventDefault(), false);
-      }}
-    >
-      <AntigravityInner {...props} />
-      <EffectComposer disableNormalPass>
-        <Bloom luminanceThreshold={1} mipmapBlur intensity={2} />
-      </EffectComposer>
-    </Canvas>
+    <WebGLErrorBoundary fallback={<AntigravityFallback />} onError={() => setWebglReady(false)}>
+      <Canvas
+        camera={{ position: [0, 0, 50], fov: 35 }}
+        gl={{ antialias: true, powerPreference: "high-performance", alpha: true }}
+        onCreated={({ gl }) => {
+          gl.domElement.addEventListener('webglcontextlost', (e) => e.preventDefault(), false);
+        }}
+      >
+        <AntigravityInner {...props} />
+        <EffectComposer disableNormalPass>
+          <Bloom luminanceThreshold={1} mipmapBlur intensity={2} />
+        </EffectComposer>
+      </Canvas>
+    </WebGLErrorBoundary>
   );
 };
 
