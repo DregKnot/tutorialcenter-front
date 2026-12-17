@@ -3,6 +3,7 @@ import { Icon } from "@iconify/react";
 import axios from "axios";
 import { useAuth } from "../../../../context/AuthContext";
 import { useNavigate } from "react-router-dom";
+import { sortSessionsEarliestFirst } from "../../../../utils/sessionSort.js";
 import ClassSessionStatusBadge, {
   isSessionCancelled,
   isSessionProposed,
@@ -381,9 +382,9 @@ export default function MiniCalendarWidget({ initialSessions = null }) {
   // Month label from the middle of the strip (index 2)
   const monthLabel = MONTHS[weekStrip[2]?.getMonth()] || "";
 
-  // Sessions for selected day
+  // Sessions for selected day (earliest to latest)
   const daysSessions = useMemo(() =>
-    sessions.filter((s) => isSameDay(new Date(s.session_date), selectedDay)),
+    sortSessionsEarliestFirst(sessions.filter((s) => isSameDay(new Date(s.session_date), selectedDay))),
   [sessions, selectedDay]);
 
   // Shift strip by 1 week

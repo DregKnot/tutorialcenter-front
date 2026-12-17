@@ -442,8 +442,7 @@ export default function AdminStudentManagement() {
                      <div key={student.id || idx}>
                        {/* DESKTOP ROW */}
                        <div 
-                         onClick={() => handleOpenModal(student.id)}
-                         className={`hidden md:grid md:grid-cols-5 items-center bg-white dark:bg-gray-800 px-6 py-4 rounded-2xl shadow-[0_4px_12px_rgba(0,0,0,0.02)] border border-gray-100 dark:border-gray-700/60 hover:shadow-lg transition-all cursor-pointer group animate-in fade-in slide-in-from-bottom-2 ${isSuspended ? "opacity-60 grayscale-[0.5]" : ""}`}
+                         className={`hidden md:grid md:grid-cols-5 items-center bg-white dark:bg-gray-800 px-6 py-4 rounded-2xl shadow-[0_4px_12px_rgba(0,0,0,0.02)] border border-gray-100 dark:border-gray-700/60 hover:shadow-lg transition-all group animate-in fade-in slide-in-from-bottom-2 ${isSuspended ? "opacity-60 grayscale-[0.5]" : ""}`}
                        >
                           {/* Name Column with Avatar */}
                           <div className="flex items-center gap-3.5">
@@ -505,12 +504,11 @@ export default function AdminStudentManagement() {
                           {/* Actions Column */}
                           <div className="text-right pr-2">
                              <button 
-                               onClick={(e) => {
-                                 e.stopPropagation();
-                                 handleOpenModal(student.id);
-                               }}
-                               className="p-2 bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-[#0F2843] dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-600 rounded-xl transition-all active:scale-95"
+                               type="button"
+                               onClick={() => handleOpenModal(student.id)}
+                               className="p-2 bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-[#0F2843] dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-600 rounded-xl transition-all active:scale-95 cursor-pointer"
                                title="View student profile"
+                               aria-label="View student profile"
                              >
                                 <EyeIcon className="w-4 h-4" />
                              </button>
@@ -519,8 +517,7 @@ export default function AdminStudentManagement() {
 
                        {/* MOBILE CARD VIEW */}
                        <div 
-                         onClick={() => handleOpenModal(student.id)}
-                         className={`block md:hidden bg-white dark:bg-gray-800 p-4 rounded-2xl border border-gray-100 dark:border-gray-700/60 shadow-sm hover:shadow-md transition-all active:scale-[0.99] cursor-pointer ${isSuspended ? "opacity-60 grayscale-[0.5]" : ""}`}
+                         className={`block md:hidden bg-white dark:bg-gray-800 p-4 rounded-2xl border border-gray-100 dark:border-gray-700/60 shadow-sm hover:shadow-md transition-all ${isSuspended ? "opacity-60 grayscale-[0.5]" : ""}`}
                        >
                          <div className="flex items-center justify-between gap-3 mb-3">
                            <div className="flex items-center gap-3 min-w-0">
@@ -557,11 +554,11 @@ export default function AdminStudentManagement() {
                            </div>
 
                            <button 
-                             onClick={(e) => {
-                               e.stopPropagation();
-                               handleOpenModal(student.id);
-                             }}
-                             className="p-2 bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-[#0F2843] dark:hover:text-white rounded-xl"
+                             type="button"
+                             onClick={() => handleOpenModal(student.id)}
+                             className="p-2 bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-[#0F2843] dark:hover:text-white rounded-xl cursor-pointer"
+                             title="View student profile"
+                             aria-label="View student profile"
                            >
                              <EyeIcon className="w-4 h-4" />
                            </button>

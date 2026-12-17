@@ -383,11 +383,7 @@ export default function StaffManagement() {
                   <div key={staff.id || idx}>
                     {/* DESKTOP ROW */}
                     <div 
-                      onClick={() => {
-                        setSelectedStaffId(staff.id);
-                        setIsModalOpen(true);
-                      }}
-                      className={`hidden md:grid md:grid-cols-6 items-center bg-white dark:bg-gray-800 px-6 py-4 rounded-2xl shadow-[0_4px_12px_rgba(0,0,0,0.02)] border hover:shadow-lg transition-all cursor-pointer group animate-in fade-in slide-in-from-bottom-2 ${
+                      className={`hidden md:grid md:grid-cols-6 items-center bg-white dark:bg-gray-800 px-6 py-4 rounded-2xl shadow-[0_4px_12px_rgba(0,0,0,0.02)] border hover:shadow-lg transition-all group animate-in fade-in slide-in-from-bottom-2 ${
                         staff.isSuspended 
                           ? "border-amber-200 dark:border-amber-900/60 bg-amber-50/20" 
                           : "border-gray-100 dark:border-gray-700/60"
@@ -456,13 +452,14 @@ export default function StaffManagement() {
                        {/* Actions Column */}
                        <div className="text-right pr-2">
                           <button 
-                            onClick={(e) => {
-                              e.stopPropagation();
+                            type="button"
+                            onClick={() => {
                               setSelectedStaffId(staff.id);
                               setIsModalOpen(true);
                             }}
-                            className="p-2 bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-[#0F2843] dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-600 rounded-xl transition-all active:scale-95"
+                            className="p-2 bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-[#0F2843] dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-600 rounded-xl transition-all active:scale-95 cursor-pointer"
                             title="View staff details"
+                            aria-label="View staff details"
                           >
                              <EyeIcon className="w-4 h-4" />
                           </button>
@@ -471,11 +468,7 @@ export default function StaffManagement() {
 
                     {/* MOBILE CARD VIEW */}
                     <div 
-                      onClick={() => {
-                        setSelectedStaffId(staff.id);
-                        setIsModalOpen(true);
-                      }}
-                      className="block md:hidden bg-white dark:bg-gray-800 p-4 rounded-2xl border border-gray-100 dark:border-gray-700/60 shadow-sm hover:shadow-md transition-all active:scale-[0.99] cursor-pointer"
+                      className="block md:hidden bg-white dark:bg-gray-800 p-4 rounded-2xl border border-gray-100 dark:border-gray-700/60 shadow-sm hover:shadow-md transition-all"
                     >
                       <div className="flex items-center justify-between gap-3 mb-3">
                         <div className="flex items-center gap-3 min-w-0">
@@ -514,12 +507,14 @@ export default function StaffManagement() {
                         </div>
 
                         <button 
-                          onClick={(e) => {
-                            e.stopPropagation();
+                          type="button"
+                          onClick={() => {
                             setSelectedStaffId(staff.id);
                             setIsModalOpen(true);
                           }}
-                          className="p-2 bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-[#0F2843] dark:hover:text-white rounded-xl"
+                          className="p-2 bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-[#0F2843] dark:hover:text-white rounded-xl cursor-pointer"
+                          title="View staff details"
+                          aria-label="View staff details"
                         >
                           <EyeIcon className="w-4 h-4" />
                         </button>

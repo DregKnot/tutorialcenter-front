@@ -126,4 +126,47 @@ describe("CourseAdvisorCalendar Component", () => {
     fireEvent.click(cancelBtns[0]);
     expect(screen.getByRole("button", { name: /start class now/i })).toBeInTheDocument();
   });
+
+  test("orders same-day sessions in day modal earliest to latest (5pm before 6pm)", async () => {
+    axios.get.mockResolvedValue({
+      data: {
+        sessions: [
+          {
+            id: 401,
+            title: "Chemistry 6PM Class",
+            session_date: todayStr,
+            starts_at: "18:00:00",
+            ends_at: "19:00:00",
+            subject: { id: 1, name: "Chemistry" },
+            class: { id: 1, title: "Chemistry 6PM Class" },
+          },
+          {
+            id: 402,
+            title: "Biology 5PM Class",
+            session_date: todayStr,
+            starts_at: "17:00:00",
+            ends_at: "18:00:00",
+            subject: { id: 2, name: "Biology" },
+            class: { id: 2, title: "Biology 5PM Class" },
+          },
+        ],
+      },
+    });
+
+    render(<CourseAdvisorCalendar />);
+
+    await screen.findByText("Chemistry 6PM Class");
+    const dateNumber = screen.getAllByText(String(today.getDate()))[0];
+    fireEvent.click(dateNumber);
+
+    await screen.findByText(/2 Class Sessions Scheduled/i);
+    const bioMatches = screen.getAllByText("Biology 5PM Class");
+    const chemMatches = screen.getAllByText("Chemistry 6PM Class");
+    const bioInModal = bioMatches[bioMatches.length - 1];
+    const chemInModal = chemMatches[chemMatches.length - 1];
+
+    expect(
+      bioInModal.compareDocumentPosition(chemInModal) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
 });

@@ -38,7 +38,15 @@ const guardianMenuItems = [
     icon: "mdi:credit-card-outline",
     destination: "/guardian/payments",
   },
+  {
+    label: "Settings",
+    icon: "lucide:settings",
+    destination: "/guardian/settings",
+  },
 ];
+
+const API_BASE_URL =
+  process.env.REACT_APP_API_URL || "http://tutorialcenter-back.test" || "http://localhost:8000";
 
 export default function GuardianSidebar({
   collapsed,
@@ -121,8 +129,20 @@ export default function GuardianSidebar({
           {/* Avatar & Welcome Greeting */}
           <div className="flex flex-col min-h-0 flex-1 justify-between">
             <div className={`flex py-2 items-center ${collapsed ? "justify-center" : "gap-3"}`}>
-              <div className="h-10 w-10 rounded-full bg-gradient-to-br from-[#09314F] to-[#1a517c] text-[#C5A97A] border-2 border-[#C5A97A] flex items-center justify-center font-black text-sm shadow-md shrink-0">
-                {guardian?.firstname?.[0]?.toUpperCase() || "G"}
+              <div className="h-10 w-10 rounded-full overflow-hidden bg-gradient-to-br from-[#09314F] to-[#1a517c] text-[#C5A97A] border-2 border-[#C5A97A] flex items-center justify-center font-black text-sm shadow-md shrink-0">
+                {guardian?.profile_picture ? (
+                  <img
+                    src={
+                      String(guardian.profile_picture).startsWith("http")
+                        ? guardian.profile_picture
+                        : `${API_BASE_URL.replace("/api", "")}/storage/${String(guardian.profile_picture).replace(/^\/+/, "")}`
+                    }
+                    alt={guardianName}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  guardian?.firstname?.[0]?.toUpperCase() || "G"
+                )}
               </div>
               {!collapsed && (
                 <div className="min-w-0">

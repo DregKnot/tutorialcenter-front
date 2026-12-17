@@ -75,9 +75,25 @@ export default function GuardianDashboardLayout({
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-full bg-[#09314F] text-[#C5A97A] flex items-center justify-center font-black text-xs shadow-sm">
-            {guardian?.firstname?.[0]?.toUpperCase() || "G"}
-          </div>
+          <Link
+            to="/guardian/settings"
+            className="w-8 h-8 rounded-full overflow-hidden bg-[#09314F] text-[#C5A97A] flex items-center justify-center font-black text-xs shadow-sm"
+            aria-label="Account Settings"
+          >
+            {guardian?.profile_picture ? (
+              <img
+                src={
+                  String(guardian.profile_picture).startsWith("http")
+                    ? guardian.profile_picture
+                    : `${API_BASE_URL.replace("/api", "")}/storage/${String(guardian.profile_picture).replace(/^\/+/, "")}`
+                }
+                alt={guardian?.firstname || "Guardian"}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              guardian?.firstname?.[0]?.toUpperCase() || "G"
+            )}
+          </Link>
         </div>
       </div>
 

@@ -4,6 +4,12 @@ import { useNavigate } from "react-router-dom";
 import login_img from "../../assets/images/login_img.webp";
 import TC_logo from "../../assets/images/tutorial_logo.webp";
 import { EyeIcon, EyeSlashIcon, ChevronLeftIcon } from "@heroicons/react/24/outline";
+import {
+  OTPModal,
+  PasswordChangeModal,
+  SuccessModal,
+  ForgotInputModal,
+} from "../../components/private/Students/SettingsModals.jsx";
 
 export default function GuardianLogin() {
   const navigate = useNavigate();
@@ -14,6 +20,13 @@ export default function GuardianLogin() {
     password: "",
   });
   const [msg, setMsg] = useState({ text: "", type: "" });
+  const [modalType, setModalType] = useState(null); // 'input' | 'otp' | 'password' | 'success' | null
+  const [flowTarget, setFlowTarget] = useState("");
+  const [otpToken, setOtpToken] = useState("");
+  const [modalLoading, setModalLoading] = useState(false);
+
+  const API_BASE_URL =
+    process.env.REACT_APP_API_URL || "http://tutorialcenter-back.test" || "http://localhost:8000";
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -80,8 +93,112 @@ export default function GuardianLogin() {
     }
   };
 
+  const closeModals = () => {
+    setModalType(null);
+    setFlowTarget("");
+    setOtpToken("");
+    setModalLoading(false);
+  };
+
+  const handleForgotSubmit = async (target) => {
+    const trimmed = String(target || "").trim();
+    if (!trimmed) return;
+    setFlowTarget(trimmed);
+    setModalLoading(true);
+    try {
+      const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed);
+      const payloadKey = isEmail ? "email" : "tel";
+
+      await axios.post(
+        `${API_BASE_URL}/api/guardians/forget-password`,
+        { [payloadKey]: trimmed },
+        { headers: { Accept: "application/json" } }
+      );
+
+      setModalType("otp");
+    } catch (err) {
+      const validationMsg = Object.values(err.response?.data?.errors || {}).flat().join(" ");
+      setMsg({
+        text:
+          validationMsg ||
+          err.response?.data?.message ||
+          "Failed to request reset code. Please check your credentials and try again.",
+        type: "error",
+      });
+      closeModals();
+    } finally {
+      setModalLoading(false);
+    }
+  };
+
+  const handleResetVerify = (code) => {
+    setOtpToken(code);
+    setModalType("password");
+  };
+
+  const handleResetSave = async ({ password, confirmPassword }) => {
+    setModalLoading(true);
+    try {
+      const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(flowTarget);
+      const payload = {
+        otp: otpToken,
+        password,
+        confirmPassword,
+        [isEmail ? "email" : "tel"]: flowTarget,
+      };
+
+      await axios.post(`${API_BASE_URL}/api/guardians/change-password`, payload, {
+        headers: { Accept: "application/json" },
+      });
+
+      setModalType("success");
+    } catch (err) {
+      const validationMsg = Object.values(err.response?.data?.errors || {}).flat().join(" ");
+      setMsg({
+        text:
+          validationMsg ||
+          err.response?.data?.message ||
+          "Failed to reset password. Please try again.",
+        type: "error",
+      });
+      if (err.response?.status === 400) {
+        setModalType("otp");
+      }
+    } finally {
+      setModalLoading(false);
+    }
+  };
+
   return (
-    <div className="w-full min-h-screen md:h-screen flex flex-col md:flex-row font-sans overflow-x-hidden">
+    <>
+      <ForgotInputModal
+        isOpen={modalType === "input"}
+        onClose={closeModals}
+        onSubmit={handleForgotSubmit}
+        loading={modalLoading}
+      />
+      <OTPModal
+        isOpen={modalType === "otp"}
+        onClose={closeModals}
+        contactType="account address"
+        onVerify={handleResetVerify}
+        loading={modalLoading}
+        onResend={() => handleForgotSubmit(flowTarget)}
+      />
+      <PasswordChangeModal
+        isOpen={modalType === "password"}
+        onClose={closeModals}
+        onSave={handleResetSave}
+        loading={modalLoading}
+      />
+      <SuccessModal
+        isOpen={modalType === "success"}
+        onClose={closeModals}
+        title="Password Reset"
+        message="Your password has been successfully changed!"
+      />
+
+      <div className="w-full min-h-screen md:h-screen flex flex-col md:flex-row font-sans overflow-x-hidden">
       {/* LEFT SIDE: The Visual Image */}
       <div
         className="w-full h-[250px] md:w-1/2 md:h-full bg-cover bg-center relative bg-gray-300 order-1"
@@ -184,11 +301,16 @@ export default function GuardianLogin() {
                 </div>
 
                 <div className="flex justify-end text-sm w-full mt-2">
-                  <span
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMsg({ text: "", type: "" });
+                      setModalType("input");
+                    }}
                     className="text-[#BB9E7F] hover:text-[#a08466] font-semibold cursor-pointer"
                   >
                     Forgot Password?
-                  </span>
+                  </button>
                 </div>
 
                 <button
@@ -217,6 +339,7 @@ export default function GuardianLogin() {
           </div>
         </div>
       </div>
-    </div>
+      </div>
+    </>
   );
 }

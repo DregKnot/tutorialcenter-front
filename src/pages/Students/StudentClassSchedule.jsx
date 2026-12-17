@@ -13,6 +13,7 @@ import {
 } from "@heroicons/react/24/outline";
 import { useNavigate } from "react-router-dom";
 import { Icon } from "@iconify/react";
+import { compareSessionsChronologically } from "../../utils/sessionSort.js";
 import ClassSessionStatusBadge, {
   isSessionCancelled,
   isSessionProposed,
@@ -178,11 +179,10 @@ export default function StudentClassSchedule() {
       older = older.filter(matches);
     }
 
-    // Sort sections by date/time (latest to oldest for upcoming/weekly)
-    const sortByTime = (a, b) => (a.starts_at || "").localeCompare(b.starts_at || "");
-    today.sort(sortByTime);
-    weekly.sort((a,b) => (b.session_date || "").localeCompare(a.session_date || "") || (b.starts_at || "").localeCompare(a.starts_at || ""));
-    upcoming.sort((a,b) => (b.session_date || "").localeCompare(a.session_date || "") || (b.starts_at || "").localeCompare(a.starts_at || ""));
+    // Sort active/upcoming sections earliest-to-latest (e.g. 5pm before 6pm)
+    today.sort(compareSessionsChronologically);
+    weekly.sort(compareSessionsChronologically);
+    upcoming.sort(compareSessionsChronologically);
     older.sort((a,b) => (b.session_date || "").localeCompare(a.session_date || "")); // Newest older first
 
     return { today, weekly, upcoming, older };

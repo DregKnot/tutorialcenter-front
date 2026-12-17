@@ -1,6 +1,8 @@
 /* eslint-disable testing-library/no-node-access */
 import React from "react";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import axios from "axios";
+import StudentCalendar from "./StudentCalendar";
 
 const mockNavigate = jest.fn();
 
@@ -41,9 +43,6 @@ jest.mock("../../components/private/Students/DashboardLayout.jsx", () => {
     return <div data-testid="student-dashboard-layout">{children}</div>;
   };
 });
-
-import axios from "axios";
-import StudentCalendar from "./StudentCalendar";
 
 describe("StudentCalendar Component", () => {
   const today = new Date();
@@ -201,5 +200,51 @@ describe("StudentCalendar Component", () => {
     fireEvent.click(renewBtn);
 
     expect(mockNavigate).toHaveBeenCalledWith("/student/payments");
+  });
+
+  test("orders same-day sessions in selectedDateModal earliest to latest (5pm before 6pm)", async () => {
+    axios.get.mockImplementation((url) => {
+      if (url.includes("/api/students/class/schedule") || url.includes("/api/students/calendar/schedule")) {
+        return Promise.resolve({
+          data: {
+            sessions: [
+              {
+                id: 301,
+                title: "Evening Chemistry 6PM",
+                session_date: todayStr,
+                starts_at: "18:00:00",
+                ends_at: "19:00:00",
+                subject: { id: 1, name: "Chemistry" },
+              },
+              {
+                id: 302,
+                title: "Afternoon Biology 5PM",
+                session_date: todayStr,
+                starts_at: "17:00:00",
+                ends_at: "18:00:00",
+                subject: { id: 2, name: "Biology" },
+              },
+            ],
+          },
+        });
+      }
+      return Promise.resolve({ data: {} });
+    });
+
+    render(<StudentCalendar />);
+
+    await screen.findByText("Evening Chemistry 6PM");
+    const dayElements = screen.getAllByText(today.getDate().toString());
+    fireEvent.click(dayElements[0]);
+
+    await screen.findByText(/2 Class Sessions Scheduled/i);
+    const bioMatches = screen.getAllByText("Afternoon Biology 5PM");
+    const chemMatches = screen.getAllByText("Evening Chemistry 6PM");
+    const bioInModal = bioMatches[bioMatches.length - 1];
+    const chemInModal = chemMatches[chemMatches.length - 1];
+
+    expect(
+      bioInModal.compareDocumentPosition(chemInModal) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
   });
 });

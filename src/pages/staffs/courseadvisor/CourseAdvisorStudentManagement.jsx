@@ -556,7 +556,7 @@ export default function CourseAdvisorStudentManagement() {
                   return (
                   <div 
                     key={student.id || idx} 
-                    className={`grid grid-cols-6 items-center bg-white dark:bg-gray-800 px-8 py-5 rounded-2xl shadow-[0_4px_12px_rgba(0,0,0,0.02)] border border-gray-50 dark:border-gray-700 hover:shadow-xl transition-all cursor-pointer group animate-in fade-in slide-in-from-bottom-2 ${isSuspended ? "opacity-60 grayscale-[0.5]" : ""}`}
+                    className={`grid grid-cols-6 items-center bg-white dark:bg-gray-800 px-8 py-5 rounded-2xl shadow-[0_4px_12px_rgba(0,0,0,0.02)] border border-gray-50 dark:border-gray-700 hover:shadow-xl transition-all group animate-in fade-in slide-in-from-bottom-2 ${isSuspended ? "opacity-60 grayscale-[0.5]" : ""}`}
                   >
                      {/* Name Column with Avatar & Assigned Badge */}
                      <div className="flex items-center gap-4 col-span-1">
@@ -608,9 +608,11 @@ export default function CourseAdvisorStudentManagement() {
                      {/* Actions Column */}
                      <div className="text-center">
                         <button 
+                          type="button"
                           onClick={() => handleOpenModal(student.id)}
                           title="View Profile Details"
-                          className="p-2.5 bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-[#0F2843] dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-600 rounded-xl transition-all active:scale-95"
+                          aria-label="View Profile Details"
+                          className="p-2.5 bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-[#0F2843] dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-600 rounded-xl transition-all active:scale-95 cursor-pointer"
                         >
                            <EyeIcon className="w-5 h-5" />
                         </button>
