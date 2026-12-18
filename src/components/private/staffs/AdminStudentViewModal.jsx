@@ -1071,6 +1071,12 @@ export default function AdminStudentViewModal({ studentId, onClose, onUpdate, is
                           </div>
                         </div>
 
+                        {isAdmin && isJamb && currentSubjectCount > maxSubjects && (
+                          <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+                            This JAMB enrollment is over the subject limit. Verify the student’s current selection before changing subjects. The count does not tell you which four to keep.
+                          </p>
+                        )}
+
                         {/* Subjects Registered Under this Course */}
                         {courseSubjects.length > 0 ? (
                           <div className="flex flex-wrap gap-2 pt-0.5">
